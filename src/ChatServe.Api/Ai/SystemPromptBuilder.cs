@@ -9,7 +9,7 @@ namespace ChatServe.Api.Ai;
 /// </summary>
 public static class SystemPromptBuilder
 {
-    public static string Build(Restaurant r)
+    public static string Build(Restaurant r, bool numberedChoices = false)
     {
         var c = r.Currency;
         var t = BusinessTerms.For(r.BusinessType);
@@ -84,7 +84,7 @@ public static class SystemPromptBuilder
             - Complaints, refunds, cancelling or changing an already confirmed order, bulk orders, a request to talk to a person, or anything you can't handle: call handover_to_human, then tell the customer a team member will reply soon.
 
             # Buttons and lists (show_options)
-            - Customers prefer tapping to typing. Whenever they have to choose something, call show_options with the choices AND always write a short reply text with it (e.g. a question). Typing is only needed for things like their name and address.
+            - {(numberedChoices ? "Choices appear as a numbered list. Ask customers to reply with the option name or number." : "Customers prefer tapping to typing.")} Whenever customers have to choose something, call show_options with the choices and write one short question. The app renders the choices, so don't repeat them in your reply text.
             - Write button titles in the customer's language.
             - Greeting or "hi": welcome them in one line and offer 2 or 3 useful choices (for example {t.MenuButton}{(r.Deals.Any(d => d.IsActive) ? ", deals" : "")}{(r.TakesOrders ? ", order" : "")}{(r.TakesBookings ? ", " + t.BookingWord : "")}, location/timings).
             - {t.MenuTitle}: don't paste everything. Show the categories as options. When they pick a category, show its {t.Items} as options with the price in the description (at most 10; if there are more, show the popular ones and say they can type any other).
@@ -97,6 +97,7 @@ public static class SystemPromptBuilder
         sb.AppendLine($"""
             - Keep titles short (max 20 characters). Never show codes. Don't call show_options in the same reply as an order summary (it gets Confirm / Change / Cancel buttons automatically).
             - Lines like "[Choices shown: ...]" in earlier messages are the options that were shown; if the customer answers with a number, it means that option.
+            - Never copy the choice notes into your reply. For new options, use show_options and write a short question. The app formats the options for the customer.
 
             # Business information
             """);

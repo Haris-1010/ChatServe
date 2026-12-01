@@ -132,7 +132,9 @@ public sealed class ClaudeReplyGenerator(
             var failed = false;
             try
             {
-                result = await ai.CompleteAsync(SystemPromptBuilder.Build(restaurant), history, RestaurantTools.Build(restaurant), tools, ct);
+                var prompt = SystemPromptBuilder.Build(restaurant, numberedChoices: message.FromLinkedDevice);
+                result = await ai.CompleteAsync(prompt, history, RestaurantTools.Build(restaurant), tools, ct);
+                result = result with { Text = BotRules.RemoveChoiceNotes(result.Text) };
                 logger.LogInformation(
                     "AI reply for {Restaurant}: in={In} out={Out} cacheRead={Cache} cacheWrite={CacheWrite} tools={Tools} refused={Refused}",
                     restaurant.Name, result.InputTokens, result.OutputTokens, result.CacheReadTokens, result.CacheWriteTokens, result.ToolCalls, result.Refused);

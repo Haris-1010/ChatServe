@@ -36,13 +36,22 @@ public static partial class BotRules
 
     private static string? OneLine(string? s, int max)
     {
-        if (string.IsNullOrWhiteSpace(s)) return null;
-        // "[Choices shown: ...]" is our own note, not something to copy.
-        var idx = s.IndexOf("\n\n[Choices shown:", StringComparison.Ordinal);
-        if (idx >= 0) s = s[..idx];
+        s = RemoveChoiceNotes(s);
+        if (s is null) return null;
         var one = Spaces().Replace(s.Replace('"', '\''), " ").Trim();
         return one.Length <= max ? one : one[..max].TrimEnd() + "…";
     }
+
+    // Saved options help interpret numbered replies. Only the sender renders options for customers.
+    internal static string? RemoveChoiceNotes(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var cleaned = ChoiceNote().Replace(text, "");
+        return cleaned == text ? text : Clean(cleaned);
+    }
+
+    [GeneratedRegex(@"\[Choices shown\s*:[^\]]*\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChoiceNote();
 
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex ManyBlankLines();

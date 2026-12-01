@@ -226,23 +226,27 @@ public class ButtonTests
                 options = new[] { new { title = "📋 Menu", description = "" }, new { title = "🔥 Deals", description = "" } },
                 list_button = "",
             }), default);
-            return new AiResult("Assalam o alaikum! Kya dekhna chahenge?", false, 100, 10, 0, 1);
+            return new AiResult("Assalam o alaikum! Kya dekhna chahenge?\n\n[Choices shown: 📋 Menu | 🔥 Deals]", false, 100, 10, 0, 1);
         };
 
         var reply = await c.Generator().GenerateReplyAsync(Text(CustomerPhone, "hi"), default);
 
         Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?", reply);
         Assert.Equal(["📋 Menu", "🔥 Deals"], c.Buttons.Value!.Options.Select(o => o.Title));
+        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n1. 📋 Menu\n2. 🔥 Deals".Replace("\n", Environment.NewLine),
+            c.Buttons.Value.AsPlainText(reply!));
         var saved = await c.Db.ChatMessages.Where(m => m.Role == ChatRole.Bot).SingleAsync();
-        Assert.EndsWith("[Choices shown: 📋 Menu | 🔥 Deals]", saved.Text);
+        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n[Choices shown: 📋 Menu | 🔥 Deals]", saved.Text);
     }
 
     [Fact]
     public void Prompt_tells_the_ai_to_prefer_taps()
     {
-        var prompt = SystemPromptBuilder.Build(new Restaurant { Name = "X", WhatsAppPhoneNumberId = "1" });
+        var restaurant = new Restaurant { Name = "X", WhatsAppPhoneNumberId = "1" };
+        var prompt = SystemPromptBuilder.Build(restaurant);
         Assert.Contains("show_options", prompt);
         Assert.Contains("Customers prefer tapping to typing", prompt);
+        Assert.Contains("Choices appear as a numbered list", SystemPromptBuilder.Build(restaurant, numberedChoices: true));
     }
     [Fact]
     public async Task Choices_without_text_still_reach_the_customer_instead_of_the_trouble_message()
@@ -256,7 +260,7 @@ public class ButtonTests
                 options = new[] { new { title = "1", description = "" }, new { title = "2", description = "" } },
                 list_button = "",
             }), default);
-            return new AiResult(null, false, 100, 10, 0, 1);
+            return new AiResult("[Choices shown: 1 | 2]", false, 100, 10, 0, 1);
         };
 
         var reply = await c.Generator().GenerateReplyAsync(Text(CustomerPhone, "Chiken Half Tikka"), default);
