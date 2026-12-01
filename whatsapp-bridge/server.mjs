@@ -22,6 +22,7 @@ const maxAudio = 16 * 1024 * 1024;
 const directChat = /^\d+@(c\.us|s\.whatsapp\.net|lid)$/;
 const groupChat = /^[\d-]+@g\.us$/;
 const phoneNumber = /^\d{6,15}$/;
+const useContainerIsolation = process.env.BRIDGE_CHROMIUM_NO_SANDBOX === 'true';
 let syncTimer;
 let stopping = false;
 
@@ -50,6 +51,13 @@ function startSession(id) {
     authStrategy: new LocalAuth({ clientId: `restaurant-${id}`, dataPath: dataDir }),
     webVersionCache: { type: 'local', path: join(dataDir, 'web-cache') },
     authTimeoutMs: 60_000,
+    ...(useContainerIsolation && {
+      puppeteer: {
+        args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+        env: { HOME: process.env.HOME, PATH: process.env.PATH, LANG: process.env.LANG },
+      },
+    }),
   });
   const session = {
     id, client, state: 'connecting', qr: null, phone: null, activeSince: 0,

@@ -52,6 +52,8 @@ Deploy `whatsapp-bridge` as a separate service in the same production environmen
 
 Set `PORT=5081`, `CHATSERVE_URL` to the live ChatServe HTTPS URL and `BRIDGE_SECRET` to a generated random secret of at least 32 characters on the connector. On the ChatServe API service, set `LinkedWhatsApp__BridgeUrl=http://whatsapp-bridge.railway.internal:5081` and `LinkedWhatsApp__SharedSecret` to the same secret. Once both services are deployed, pair the phone from **Connect WhatsApp**. [WhatsApp Web setup](WHATSAPP_WEB_SETUP.md)
 
+If Railway prevents Chromium from starting its sandbox, `BRIDGE_CHROMIUM_NO_SANDBOX=true` lets Chromium run inside the connector container without its own browser sandbox. Use this only on the dedicated, private connector service. Keep the connector image up to date for Chromium security fixes.
+
 ## 6. Clients (multi-restaurant / multi-organization)
 
 - A **client** is a business (organization). It can have one or many **restaurants** (branches); each restaurant has its own WhatsApp number (Phone number ID).
