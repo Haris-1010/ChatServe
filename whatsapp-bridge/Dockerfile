@@ -13,6 +13,7 @@ ENV NODE_ENV=production \
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.mjs entrypoint.sh ./
+RUN sed -i 's/\r$//' entrypoint.sh
 
 ENTRYPOINT ["tini", "--", "sh", "/app/entrypoint.sh"]
 CMD ["node", "/app/server.mjs"]
