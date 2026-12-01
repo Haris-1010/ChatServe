@@ -48,6 +48,7 @@ function status(session) {
 function startSession(id) {
   const client = new Client({
     authStrategy: new LocalAuth({ clientId: `restaurant-${id}`, dataPath: dataDir }),
+    webVersionCache: { type: 'local', path: join(dataDir, 'web-cache') },
     authTimeoutMs: 60_000,
   });
   const session = {
@@ -86,9 +87,11 @@ function startSession(id) {
   client.on('message', message => {
     void forward(session, message).catch(() => { session.recoveryAt = 0; });
   });
-  void client.initialize().catch(() => {
+  void client.initialize().catch(error => {
     disconnected();
-    if (current()) console.warn(`Restaurant ${id}: browser failed to start or link.`);
+    if (!current()) return;
+    const reason = /sandbox|namespace/i.test(String(error)) ? ' Chromium could not start its sandbox.' : '';
+    console.warn(`Restaurant ${id}: browser failed to start or link.${reason}`);
   });
   return session;
 }
