@@ -57,6 +57,24 @@ public static class LinkedWhatsAppEndpoints
             catch (Exception ex) when (ConnectorUnavailable(ex, ct)) { return ConnectorProblem(); }
         });
 
+        one.MapPost("/enable", async (int rid, AppDbContext db, LinkedWhatsAppClient bridge,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var restaurant = await db.Restaurants.FindAsync([rid], ct);
+            if (restaurant is null || !restaurant.LinkedWhatsAppRequested) return Results.NotFound();
+            if (restaurant.LinkedWhatsAppActiveSince is not null) return Results.NoContent();
+            try
+            {
+                if ((await bridge.StatusAsync(rid, ct)).State != "connected")
+                    return RestaurantEndpoints.Bad("Link the restaurant phone before enabling WhatsApp replies.");
+            }
+            catch (Exception ex) when (ConnectorUnavailable(ex, ct)) { return ConnectorProblem(); }
+
+            restaurant.LinkedWhatsAppActiveSince = clock.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         one.MapPut("/group", async (int rid, GroupInput input, AppDbContext db, LinkedWhatsAppClient bridge,
             TimeProvider clock, CancellationToken ct) =>
         {

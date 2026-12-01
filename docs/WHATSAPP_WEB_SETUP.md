@@ -44,7 +44,7 @@ Dashboard build aur login ke liye project README follow karein. Windows par `npm
 
 1. ChatServe dashboard mein sahi branch select karein aur **Connect WhatsApp → Show QR code** kholein.
 2. Restaurant phone par **WhatsApp → Linked devices → Link a device** khol kar screen ka QR scan karein. Har branch apna number use kare.
-3. Restaurant number ko existing kitchen group ka member banayen. ChatServe mein woh group select karein aur **Enable bot and group alerts** dabayen.
+3. **Enable WhatsApp replies** dabayen. Kitchen alerts ke liye restaurant number ko staff group mein add karein, ChatServe mein woh group choose karein aur **Save group** dabayen.
 4. Reply ke liye existing **Anthropic API key** ka use hota hai. Voice notes ke liye admin **Settings → Voice notes** mein separate **OpenAI API key** save kare. Default speech-to-text model `gpt-transcribe` hai. Agar pehle `whisper-1` explicitly save kiya tha to model setting bhi update karein. [OpenAI speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text)
 5. Alag phone se restaurant ko text aur voice note bhejein. Order confirm karein, phir **Orders**, browser bell aur kitchen group message check karein.
 

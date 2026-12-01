@@ -249,6 +249,7 @@ export class Api {
   testRestaurantWhatsApp(rid: number) { return this.post<TestResult>(`/api/restaurants/${rid}/whatsapp/test`); }
   linkedWhatsApp(rid: number) { return this.get<LinkedWhatsAppStatus>(`/api/restaurants/${rid}/linked-whatsapp`); }
   pairLinkedWhatsApp(rid: number) { return this.post<void>(`/api/restaurants/${rid}/linked-whatsapp/pair`); }
+  enableLinkedWhatsApp(rid: number) { return this.post<void>(`/api/restaurants/${rid}/linked-whatsapp/enable`); }
   linkedWhatsAppGroups(rid: number) { return this.get<LinkedWhatsAppGroup[]>(`/api/restaurants/${rid}/linked-whatsapp/groups`); }
   saveLinkedWhatsAppGroup(rid: number, groupId: string) { return this.put<void>(`/api/restaurants/${rid}/linked-whatsapp/group`, { groupId }); }
   disconnectLinkedWhatsApp(rid: number) {

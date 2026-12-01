@@ -24,6 +24,7 @@ public class DashboardApiTests
         public FakeWhatsAppClient WhatsApp { get; } = new();
         public FakeChatCompletionClient Ai { get; } = new();
         public FakeScreenshotReader Screenshots { get; } = new();
+        public HttpMessageHandler? BridgeHandler { get; init; }
         private readonly string _dbName = Guid.NewGuid().ToString();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -37,6 +38,8 @@ public class DashboardApiTests
             builder.UseSetting("LinkedWhatsApp:SharedSecret", BridgeSecret);
             builder.ConfigureServices(s =>
             {
+                if (BridgeHandler is { } handler)
+                    s.AddHttpClient<LinkedWhatsAppClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
                 s.RemoveAll<IWhatsAppClient>();
                 s.AddSingleton<IWhatsAppClient>(WhatsApp);
                 s.RemoveAll<IChatCompletionClient>();
@@ -50,9 +53,9 @@ public class DashboardApiTests
         }
     }
 
-    internal static async Task<(Factory Factory, HttpClient Client)> LoggedInAsync()
+    internal static async Task<(Factory Factory, HttpClient Client)> LoggedInAsync(Factory? factory = null)
     {
-        var factory = new Factory();
+        factory ??= new Factory();
         var client = factory.CreateClient();
         var res = await client.PostAsJsonAsync("/api/auth/login", new { password = Password });
         res.EnsureSuccessStatusCode();

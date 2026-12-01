@@ -31,7 +31,12 @@ const statusText: Record<string, string> = {
             <div class="card-head"><h2>1. Link the restaurant phone</h2><span class="pill" [class.ok]="setup.state === 'connected'">{{ labels[setup.state] ?? setup.state }}</span></div>
             @if (setup.state === 'connected') {
               @if (setup.phone) { <p class="linked-note">Linked number <b>+{{ setup.phone }}</b></p> }
-              <p class="muted linked-note">Customers message this number as usual.</p>
+              @if (setup.active) {
+                <p class="muted linked-note">WhatsApp replies enabled. Customers can message this number.</p>
+              } @else {
+                <p class="muted linked-note">Enable replies to start the bot on this number. You can set up the kitchen group later.</p>
+                <div class="row"><button type="button" class="btn primary" [disabled]="busy()" (click)="enableReplies()">Enable WhatsApp replies</button></div>
+              }
             } @else if (setup.state === 'duplicate-number') {
               <p class="alert" role="status">This WhatsApp number is already connected to another branch. Disconnect this device and link this branch’s own number.</p>
             } @else {
@@ -49,7 +54,7 @@ const statusText: Record<string, string> = {
           </section>
 
           <section class="card form-col">
-            <div class="card-head"><h2>2. Choose the kitchen group</h2>@if (setup.active) { <span class="pill ok">Enabled</span> }</div>
+            <div class="card-head"><h2>2. Choose the kitchen group</h2>@if (setup.groupId) { <span class="pill ok">Alerts enabled</span> }</div>
             <p class="muted linked-note">Choose an existing staff group this number can post in. Confirmed orders send a ticket to that group.</p>
             @if (setup.state === 'connected') {
               <label class="field"><span>Kitchen WhatsApp group</span>
@@ -155,6 +160,13 @@ export class LinkedWhatsAppPage {
   }
 
   pair() { return this.perform(async rid => { await this.api.pairLinkedWhatsApp(rid); }); }
+
+  enableReplies() {
+    return this.perform(async rid => {
+      await this.api.enableLinkedWhatsApp(rid);
+      this.toasts.ok('WhatsApp replies are enabled.');
+    });
+  }
 
   saveGroup() {
     const group = this.selection();
