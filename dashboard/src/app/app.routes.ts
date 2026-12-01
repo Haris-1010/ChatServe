@@ -19,6 +19,7 @@ export const routes: Routes = [
       { path: 'feedback', loadComponent: () => import('./pages/feedback').then(m => m.FeedbackPage) },
       { path: 'customers', loadComponent: () => import('./pages/customers').then(m => m.CustomersPage) },
       { path: 'training', loadComponent: () => import('./pages/training').then(m => m.TrainingPage) },
+      { path: 'connect-whatsapp', loadComponent: () => import('./pages/linked-whatsapp').then(m => m.LinkedWhatsAppPage) },
       { path: 'restaurant', loadComponent: () => import('./pages/restaurant').then(m => m.RestaurantPage) },
       { path: 'settings', canActivate: [adminGuard], loadComponent: () => import('./pages/settings').then(m => m.SettingsPage) },
       { path: 'clients', canActivate: [adminGuard], loadComponent: () => import('./pages/clients').then(m => m.ClientsPage) },

@@ -65,6 +65,7 @@ import { errorText, Toasts } from '../core/toast';
           <a routerLink="/menu" routerLinkActive="active"><span>{{ restaurants.terms.icon }}</span> {{ restaurants.terms.items }} &amp; FAQs</a>
           <a routerLink="/restaurant" routerLinkActive="active"><span>🏪</span> Business info</a>
           <a routerLink="/training" routerLinkActive="active"><span>🎓</span> Bot training</a>
+          <a routerLink="/connect-whatsapp" routerLinkActive="active"><span aria-hidden="true">▦</span> Connect WhatsApp</a>
           <a routerLink="/simulator" routerLinkActive="active"><span>🧪</span> Test the bot</a>
           @if (!auth.isAdmin()) {
             <div class="nav-label">Account</div>

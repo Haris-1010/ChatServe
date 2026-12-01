@@ -17,7 +17,7 @@ Do these once, as the operator (admin).
 | 3 | **Permanent Meta token** (business.facebook.com → Users → System users → `chatserve-bot` → Generate token, expiry "Never", `whatsapp_business_messaging` + `whatsapp_business_management`) | Done 25 Nov 2026. The "Try it out" token expires and replies stop (error 190) |
 | 4 | **Payment method** in WhatsApp Manager → Billing | Meta charges for business-started messages (templates). Replies to customers who message first are mostly free |
 | 5 | **Anthropic credits** (console.anthropic.com → Billing; turn on auto-reload if your account offers it) | Every AI reply uses credits. When they run out, customers get "we're having trouble, our team will reply" |
-| 6 | **OpenAI API key** in Settings → Voice notes | Voice notes are transcribed (Whisper) and answered. Without it customers get "please type" |
+| 6 | **OpenAI API key** in Settings → Voice notes | Transcribes voice notes so the bot can reply. Without the key the bot asks the customer to type |
 | 7 | **Your WhatsApp number** in Settings → AI cost | You get a WhatsApp alert when a client reaches 80% and 100% of its monthly AI replies. Message the ChatServe number once a day so alerts can reach you (24-hour window) |
 | 8 | **Security:** strong admin password, Meta **App secret** in Settings, **Webhook signature check ON** | Stops fake webhook calls and dashboard break-ins |
 
@@ -118,7 +118,7 @@ Give the login (URL + username + password) **privately**. Show them:
 
 **Your costs per restaurant (rough):**
 - **AI:** about **Rs 0.10 per AI reply** with `claude-haiku-5-5` (more with a big menu or long chats). 3,000 replies ≈ Rs 300. See AI usage for real numbers.
-- **Voice notes:** OpenAI Whisper, charged per minute of audio (see your OpenAI dashboard; not in AI usage)
+- **Voice notes** use OpenAI transcription. Check the OpenAI dashboard for usage.
 - **Meta:** replies to customers who message first are mostly free; template messages (after 24 hours, marketing) cost money
 - **Hosting:** ≈ $7–10 a month shared across all restaurants
 - **Your time:** setup and support

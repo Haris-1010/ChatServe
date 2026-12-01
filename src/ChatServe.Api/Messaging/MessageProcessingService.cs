@@ -1,4 +1,6 @@
 using ChatServe.Api.WhatsApp;
+using ChatServe.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace ChatServe.Api.Messaging;
@@ -21,6 +23,15 @@ public sealed class MessageProcessingService(
     // One customer's messages are processed one at a time (otherwise history/memory can get mixed up).
     // Different customers run in parallel.
     private readonly KeyedLock _customerLock = new();
+    private readonly SemaphoreSlim _linkedCapacity = new(MaxParallelism);
+
+    // The linked connector waits for processing to finish and can recover unread messages after a failure.
+    public async Task ProcessLinkedAsync(IncomingMessage message, CancellationToken ct)
+    {
+        await _linkedCapacity.WaitAsync(ct);
+        try { await ProcessAsync(message, ct); }
+        finally { _linkedCapacity.Release(); }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -49,28 +60,43 @@ public sealed class MessageProcessingService(
 
     private async Task ProcessAsync(IncomingMessage message, CancellationToken ct)
     {
+        using var _ = await _customerLock.AcquireAsync(message.PhoneNumberId + ":" + message.From, ct);
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var usesLinkedDevice = await db.Restaurants.AnyAsync(r => r.WhatsAppPhoneNumberId == message.PhoneNumberId
+            && r.LinkedWhatsAppActiveSince != null, ct);
+        if (usesLinkedDevice != message.FromLinkedDevice)
+            return;
+
         if (!TryMarkSeen(message.MessageId))
         {
             logger.LogDebug("Duplicate message {MessageId} skipped", message.MessageId);
             return;
         }
 
+        try { await ReplyAsync(message, scope.ServiceProvider, ct); }
+        catch when (message.FromLinkedDevice)
+        {
+            // Allow a retry while the customer lock is held. The generator checks stored message IDs.
+            cache.Remove("wa-msg:" + message.MessageId);
+            throw;
+        }
+    }
+
+    private async Task ReplyAsync(IncomingMessage message, IServiceProvider services, CancellationToken ct)
+    {
         logger.LogInformation("Processing {Type} message {MessageId} from {From}",
             message.Type, message.MessageId, WhatsAppClient.Mask(message.From));
-
-        using var _ = await _customerLock.AcquireAsync(message.PhoneNumberId + ":" + message.From, ct);
-
-        await using var scope = scopeFactory.CreateAsyncScope();
 
         // Coexistence: the owner answered from the phone. Save it and pause the bot; never reply to it.
         if (message.Kind == MessageKind.PhoneReply)
         {
-            await scope.ServiceProvider.GetRequiredService<PhoneAppSync>().SavePhoneReplyAsync(message, ct);
+            await services.GetRequiredService<PhoneAppSync>().SavePhoneReplyAsync(message, ct);
             return;
         }
 
-        var whatsApp = scope.ServiceProvider.GetRequiredService<IWhatsAppClient>();
-        var replyGenerator = scope.ServiceProvider.GetRequiredService<IReplyGenerator>();
+        var whatsApp = services.GetRequiredService<IWhatsAppClient>();
+        var replyGenerator = services.GetRequiredService<IReplyGenerator>();
 
         // Blue ticks + typing indicator. Send the reply even if this fails.
         try
@@ -86,7 +112,7 @@ public sealed class MessageProcessingService(
         if (string.IsNullOrWhiteSpace(reply))
             return;
 
-        var buttons = scope.ServiceProvider.GetService<ReplyButtons>()?.Value;
+        var buttons = services.GetService<ReplyButtons>()?.Value;
         if (buttons is not null)
             await whatsApp.SendInteractiveAsync(message.PhoneNumberId, message.From, reply, buttons, ct);
         else

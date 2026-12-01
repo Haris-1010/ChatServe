@@ -35,7 +35,7 @@ public static class RestaurantEndpoints
             if (await NewRestaurantProblem(db, input.Name, input.WhatsAppPhoneNumberId, ct) is { } problem)
                 return Bad(problem);
 
-            var r = new Restaurant { Name = input.Name!.Trim(), WhatsAppPhoneNumberId = input.WhatsAppPhoneNumberId!.Trim() };
+            var r = new Restaurant { Name = input.Name!.Trim(), WhatsAppPhoneNumberId = NewPhoneNumberId(input.WhatsAppPhoneNumberId) };
             if (input.OrganizationId is { } oid)
             {
                 if (!await db.Organizations.AnyAsync(o => o.Id == oid, ct))
@@ -333,13 +333,17 @@ public static class RestaurantEndpoints
     /// <summary>Checks a new restaurant's name and WhatsApp Phone number ID (must be unique: incoming messages are routed by it).</summary>
     public static async Task<string?> NewRestaurantProblem(AppDbContext db, string? name, string? phoneNumberId, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phoneNumberId))
-            return "Restaurant name and WhatsApp Phone number ID are both required.";
+        if (string.IsNullOrWhiteSpace(name)) return "Restaurant name is required.";
+        if (string.IsNullOrWhiteSpace(phoneNumberId)) return null;
         var phoneId = phoneNumberId.Trim();
         return await db.Restaurants.AnyAsync(r => r.WhatsAppPhoneNumberId == phoneId, ct)
             ? "A restaurant already exists for this Phone number ID."
             : null;
     }
+
+    internal static string NewPhoneNumberId(string? phoneNumberId) => string.IsNullOrWhiteSpace(phoneNumberId)
+        ? $"unlinked-{Guid.NewGuid():N}"
+        : phoneNumberId.Trim();
 
     private static async Task<IResult?> Validate(AppDbContext db, int rid, string? message, CancellationToken ct)
     {

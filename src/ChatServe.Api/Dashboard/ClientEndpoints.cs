@@ -104,7 +104,7 @@ public static class ClientEndpoints
                 var restaurantName = string.IsNullOrWhiteSpace(req.RestaurantName) ? org.Name : req.RestaurantName.Trim();
                 if (await RestaurantEndpoints.NewRestaurantProblem(db, restaurantName, req.WhatsAppPhoneNumberId, ct) is { } problem)
                     return Bad(problem);
-                org.Restaurants.Add(new Restaurant { Name = restaurantName, WhatsAppPhoneNumberId = req.WhatsAppPhoneNumberId!.Trim() });
+                org.Restaurants.Add(new Restaurant { Name = restaurantName, WhatsAppPhoneNumberId = RestaurantEndpoints.NewPhoneNumberId(req.WhatsAppPhoneNumberId) });
             }
 
             DashboardUser? login = null;

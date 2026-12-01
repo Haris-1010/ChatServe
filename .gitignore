@@ -290,6 +290,8 @@ FakesAssemblies/
 # Node.js Tools for Visual Studio
 .ntvs_analysis.dat
 node_modules/
+whatsapp-bridge/session-data/
+whatsapp-bridge/.wwebjs_cache/
 
 # Visual Studio 6 build log
 *.plg

@@ -17,6 +17,7 @@ namespace ChatServe.Api.Tests;
 public class DashboardApiTests
 {
     internal const string Password = "test-pass";
+    internal const string BridgeSecret = "test-bridge-secret-for-local-integration";
 
     internal sealed class Factory : WebApplicationFactory<Program>
     {
@@ -32,6 +33,8 @@ public class DashboardApiTests
             builder.UseSetting("WhatsApp:AccessToken", "secret-access-token-1234");
             builder.UseSetting("Dashboard:AdminPassword", Password);
             builder.UseSetting("ConnectionStrings:Default", "Host=unused");
+            builder.UseSetting("LinkedWhatsApp:BridgeUrl", "http://127.0.0.1:5081");
+            builder.UseSetting("LinkedWhatsApp:SharedSecret", BridgeSecret);
             builder.ConfigureServices(s =>
             {
                 s.RemoveAll<IWhatsAppClient>();

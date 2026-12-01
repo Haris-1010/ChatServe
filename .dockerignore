@@ -6,6 +6,9 @@
 tests/
 .git/
 **/node_modules/
+**/.env
+whatsapp-bridge/session-data/
+whatsapp-bridge/.wwebjs_cache/
 dashboard/.angular/
 src/ChatServe.Api/wwwroot/
 *.zip

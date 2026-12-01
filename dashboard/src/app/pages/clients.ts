@@ -66,7 +66,7 @@ import { errorText, Toasts } from '../core/toast';
             <div class="form-col">
               <b>First restaurant <span class="muted small">(optional, you can add more later)</span></b>
               <label class="field"><span>Restaurant / branch name</span><input name="rn" [(ngModel)]="nc.restaurantName" [placeholder]="nc.name || 'Same as business name'" /></label>
-              <label class="field"><span>WhatsApp Phone number ID</span><input name="pn" [(ngModel)]="nc.whatsAppPhoneNumberId" placeholder="From Meta > WhatsApp Manager > Phone numbers" /></label>
+              <label class="field"><span>Meta Phone number ID (optional)</span><input name="pn" [(ngModel)]="nc.whatsAppPhoneNumberId" placeholder="Leave blank to connect with QR" /></label>
             </div>
           </div>
           <div class="step">
@@ -133,7 +133,7 @@ import { errorText, Toasts } from '../core/toast';
         @if (addBranchFor() === c.id) {
           <form class="form-row" (ngSubmit)="addBranch(c)">
             <label class="field grow"><span>Restaurant / branch name</span><input name="bn" [(ngModel)]="branchName" /></label>
-            <label class="field grow"><span>WhatsApp Phone number ID</span><input name="bp" [(ngModel)]="branchPhoneId" /></label>
+            <label class="field grow"><span>Meta Phone number ID (optional)</span><input name="bp" [(ngModel)]="branchPhoneId" placeholder="Leave blank to connect with QR" /></label>
             <button class="btn primary">Add</button>
             <button class="btn ghost" type="button" (click)="addBranchFor.set(null)">Cancel</button>
           </form>

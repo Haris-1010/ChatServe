@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text.Json;
 using ChatServe.Api.WhatsApp;
 using Microsoft.Extensions.Options;
 
@@ -8,11 +9,11 @@ public sealed class VoiceOptions
 {
     public const string SectionName = "Voice";
 
-    /// <summary>OpenAI API key for Whisper (platform.openai.com). Empty = voice notes get a "please type" reply.</summary>
+    /// <summary>OpenAI API key for transcription. Empty = voice notes get a "please type" reply.</summary>
     public string OpenAiApiKey { get; set; } = string.Empty;
 
     /// <summary>OpenAI speech-to-text model.</summary>
-    public string Model { get; set; } = "whisper-1";
+    public string Model { get; set; } = "gpt-transcribe";
 }
 
 /// <summary>Turns a customer's voice note into text, so the bot can answer it like a typed message.</summary>
@@ -24,8 +25,8 @@ public interface IVoiceTranscriber
     Task<string?> TranscribeAsync(MediaFile audio, CancellationToken ct);
 }
 
-/// <summary>OpenAI Whisper over plain HTTP (multipart upload to /v1/audio/transcriptions).</summary>
-public sealed class WhisperVoiceTranscriber(HttpClient http, IOptionsMonitor<VoiceOptions> options) : IVoiceTranscriber
+/// <summary>OpenAI speech-to-text using a multipart upload to /v1/audio/transcriptions.</summary>
+public sealed class OpenAiVoiceTranscriber(HttpClient http, IOptionsMonitor<VoiceOptions> options) : IVoiceTranscriber
 {
     private const string Endpoint = "https://api.openai.com/v1/audio/transcriptions";
 
@@ -42,8 +43,7 @@ public sealed class WhisperVoiceTranscriber(HttpClient http, IOptionsMonitor<Voi
         var mime = audio.MimeType.Split(';')[0].Trim();
         file.Headers.ContentType = new MediaTypeHeaderValue(mime);
         form.Add(file, "file", "voice" + Extension(mime));
-        form.Add(new StringContent(opts.Model), "model");
-        form.Add(new StringContent("text"), "response_format");
+        form.Add(new StringContent(string.IsNullOrWhiteSpace(opts.Model) ? "gpt-transcribe" : opts.Model.Trim()), "model");
         form.Add(new StringContent(StyleHint), "prompt");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = form };
@@ -51,10 +51,10 @@ public sealed class WhisperVoiceTranscriber(HttpClient http, IOptionsMonitor<Voi
         using var response = await http.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Whisper returned {(int)response.StatusCode}: {Truncate(body)}");
+            throw new HttpRequestException($"OpenAI transcription returned HTTP {(int)response.StatusCode}.");
 
-        var text = body.Trim();
-        return text.Length == 0 ? null : text;
+        using var result = JsonDocument.Parse(body);
+        return result.RootElement.TryGetProperty("text", out var value) ? value.GetString()?.Trim() : null;
     }
 
     private static string Extension(string mime) => mime switch
@@ -69,5 +69,4 @@ public sealed class WhisperVoiceTranscriber(HttpClient http, IOptionsMonitor<Voi
         _ => ".ogg",
     };
 
-    private static string Truncate(string s) => s.Length <= 300 ? s : s[..300];
 }

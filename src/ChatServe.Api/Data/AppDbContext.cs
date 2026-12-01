@@ -57,6 +57,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasOne<Organization>().WithMany(o => o.Restaurants).HasForeignKey(x => x.OrganizationId);
             e.HasIndex(x => x.WhatsAppPhoneNumberId).IsUnique();
+            e.Property(x => x.LinkedWhatsAppGroupId).HasMaxLength(120);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.WhatsAppPhoneNumberId).HasMaxLength(50);
             e.Property(x => x.Currency).HasMaxLength(10);

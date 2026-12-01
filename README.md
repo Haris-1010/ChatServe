@@ -41,6 +41,8 @@ Progress notes: `PROJECT_CONTEXT.md`, `docs/PHASE2_PROGRESS.md`, `docs/PHASE3_PR
 
 Deploying: **`docs/DEPLOY_RAILWAY.md`** (Railway + PostgreSQL). Running it for real shops: `docs/ONBOARDING.md` (going live, onboarding a restaurant, where its number goes, pricing). Current setup and next steps: `docs/HOW_IT_WORKS.md`.
 
+For the WhatsApp Web QR connector, voice notes and kitchen group alerts, see [WhatsApp Web setup](docs/WHATSAPP_WEB_SETUP.md).
+
 ```
 Customer (WhatsApp) → Meta Cloud API → POST /webhook → queue → MessageProcessingService
    → (blue tick + typing...) → ClaudeReplyGenerator (DB: menu + last 20 messages → Claude) → Graph API → reply to the customer

@@ -157,6 +157,10 @@ public sealed class Restaurant
     /// <summary>Last time the owner replied from the WhatsApp Business app (coexistence echo).</summary>
     public DateTimeOffset? LastPhoneReplyAt { get; set; }
 
+    public bool LinkedWhatsAppRequested { get; set; }
+    public DateTimeOffset? LinkedWhatsAppActiveSince { get; set; }
+    public string? LinkedWhatsAppGroupId { get; set; }
+
     public List<MenuItem> MenuItems { get; set; } = [];
     public List<Deal> Deals { get; set; } = [];
     public List<Faq> Faqs { get; set; } = [];
@@ -286,6 +290,7 @@ public sealed class Order
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
+    public DateTimeOffset? LinkedGroupAlertSentAt { get; set; }
 
     /// <summary>The bot message that carried this summary. "1" only counts as confirm right after it.</summary>
     public long? SummaryChatMessageId { get; set; }

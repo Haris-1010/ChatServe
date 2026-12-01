@@ -379,6 +379,9 @@ namespace ChatServe.Api.Data.Migrations
                     b.Property<long?>("FeedbackPromptMessageId")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("LinkedGroupAlertSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text");
 
@@ -656,6 +659,16 @@ namespace ChatServe.Api.Data.Migrations
 
                     b.Property<DateTimeOffset?>("LastPhoneReplyAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LinkedWhatsAppActiveSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LinkedWhatsAppGroupId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("LinkedWhatsAppRequested")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal?>("MinimumOrder")
                         .HasPrecision(10, 2)

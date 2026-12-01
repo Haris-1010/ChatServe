@@ -121,6 +121,7 @@ public static class DashboardSetup
         loggedIn.MapMeEndpoints();
         loggedIn.MapRestaurantEndpoints();
         loggedIn.MapOperationsEndpoints();
+        loggedIn.MapLinkedWhatsAppDashboard();
 
         // Admin only: app settings, connection tests, setup status, clients and their logins.
         var admin = api.MapGroup("").RequireAuthorization(AccessControl.AdminPolicy);

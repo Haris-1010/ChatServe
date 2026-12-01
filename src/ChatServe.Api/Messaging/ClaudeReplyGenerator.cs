@@ -107,7 +107,7 @@ public sealed class ClaudeReplyGenerator(
             // The customer confirmed: the order now goes to the kitchen. Fixed reply, no AI call.
             await orders.ConfirmAsync(pending, now, ct);
             reply = CustomerText.Confirmed(pending, restaurant.Currency, ru);
-            staffAlerts.Add(new StaffAlert(OrderFormatter.KitchenTicket(pending, restaurant.Currency), StaffButtons.ForOrder(pending)));
+            staffAlerts.Add(new StaffAlert(OrderFormatter.KitchenTicket(pending, restaurant.Currency), StaffButtons.ForOrder(pending), IsNewOrder: true));
             logger.LogInformation("Order {OrderId} confirmed for {Restaurant}, total {Total}", pending.Id, restaurant.Name, pending.Total);
         }
         else if (pending is not null && (message.ReplyId == CancelId || OrderFormatter.IsCancellation(text)))
@@ -202,7 +202,12 @@ public sealed class ClaudeReplyGenerator(
             buttons.Value = interactive;
 
         foreach (var alert in staffAlerts)
-            await staff.NotifyAsync(restaurant, alert.Text, ct, buttons: alert.Buttons);
+        {
+            if (alert.IsNewOrder)
+                await staff.NotifyNewOrderAsync(restaurant, alert.Text, ct, alert.Buttons);
+            else
+                await staff.NotifyAsync(restaurant, alert.Text, ct, buttons: alert.Buttons);
+        }
 
         if (result is not null && usageAlerts is not null)
         {

@@ -187,6 +187,12 @@ export interface Training { text: string | null; maxLength: number; }
 export interface BotRules { instructions: string | null; welcomeMessage: string | null; maxLength: number; }
 export interface TrainingFile { fileName: string; text?: string; imageBase64?: string; mediaType?: string; }
 
+export interface LinkedWhatsAppStatus {
+  configured: boolean; linkedWhatsAppRequested: boolean; active: boolean; groupId: string | null;
+  state: string; qr: string | null; phone: string | null; voiceConfigured: boolean;
+}
+export interface LinkedWhatsAppGroup { id: string; name: string; }
+
 @Injectable({ providedIn: 'root' })
 export class Api {
   private http = inject(HttpClient);
@@ -241,6 +247,13 @@ export class Api {
   connectWhatsApp(rid: number, r: ConnectRequest) { return this.post<ConnectResult>(`/api/restaurants/${rid}/whatsapp/connect`, r); }
   syncWhatsAppHistory(rid: number) { return this.post<ConnectResult>(`/api/restaurants/${rid}/whatsapp/sync`); }
   testRestaurantWhatsApp(rid: number) { return this.post<TestResult>(`/api/restaurants/${rid}/whatsapp/test`); }
+  linkedWhatsApp(rid: number) { return this.get<LinkedWhatsAppStatus>(`/api/restaurants/${rid}/linked-whatsapp`); }
+  pairLinkedWhatsApp(rid: number) { return this.post<void>(`/api/restaurants/${rid}/linked-whatsapp/pair`); }
+  linkedWhatsAppGroups(rid: number) { return this.get<LinkedWhatsAppGroup[]>(`/api/restaurants/${rid}/linked-whatsapp/groups`); }
+  saveLinkedWhatsAppGroup(rid: number, groupId: string) { return this.put<void>(`/api/restaurants/${rid}/linked-whatsapp/group`, { groupId }); }
+  disconnectLinkedWhatsApp(rid: number) {
+    return firstValueFrom(this.http.delete<{ message: string }>(`${API_BASE}/api/restaurants/${rid}/linked-whatsapp`));
+  }
   training(rid: number) { return this.get<Training>(`/api/restaurants/${rid}/training`); }
   saveTraining(rid: number, text: string) { return this.put<Training>(`/api/restaurants/${rid}/training`, { text }); }
   botRules(rid: number) { return this.get<BotRules>(`/api/restaurants/${rid}/bot-rules`); }

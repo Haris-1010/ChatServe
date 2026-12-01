@@ -19,4 +19,5 @@ public sealed record IncomingMessage(
     DateTimeOffset ReceivedAt,
     string? MediaId = null, // voice note / audio: downloaded and transcribed
     string? ReplyId = null, // the id of the button or list row the customer tapped (e.g. "rate:12:5")
-    MessageKind Kind = MessageKind.Customer);
+    MessageKind Kind = MessageKind.Customer,
+    bool FromLinkedDevice = false);

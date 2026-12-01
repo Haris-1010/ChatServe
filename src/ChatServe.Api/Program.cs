@@ -35,7 +35,10 @@ builder.Services.AddOptions<BotOptions>()
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SentMessages>();
 builder.Services.AddSingleton<WhatsAppTokens>(); // per-number token (Embedded Signup) or the app-wide one
-builder.Services.AddHttpClient<IWhatsAppClient, WhatsAppClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHttpClient<WhatsAppClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddOptions<LinkedWhatsAppOptions>().BindConfiguration("LinkedWhatsApp");
+builder.Services.AddHttpClient<LinkedWhatsAppClient>(c => c.Timeout = TimeSpan.FromSeconds(25));
+builder.Services.AddScoped<IWhatsAppClient, RoutedWhatsAppClient>();
 builder.Services.AddHttpClient<MetaGraph>(c => c.Timeout = TimeSpan.FromSeconds(20)); // Embedded Signup / coexistence setup calls
 
 // ---- Database (PostgreSQL) ----
@@ -54,7 +57,7 @@ builder.Services.AddSingleton<AnthropicClientProvider>(); // new client when the
 builder.Services.AddSingleton<IChatCompletionClient, ClaudeChatCompletionClient>();
 builder.Services.AddSingleton<IChatScreenshotReader, ClaudeChatScreenshotReader>();
 builder.Services.AddOptions<VoiceOptions>().Bind(builder.Configuration.GetSection(VoiceOptions.SectionName));
-builder.Services.AddHttpClient<IVoiceTranscriber, WhisperVoiceTranscriber>(c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddHttpClient<IVoiceTranscriber, OpenAiVoiceTranscriber>(c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddSingleton(TimeProvider.System);
 
 // ---- Orders (Phase 3) ----
@@ -72,7 +75,8 @@ builder.Services.AddSingleton<IMessageQueue, MessageQueue>();
 builder.Services.AddScoped<ClaudeReplyGenerator>();
 builder.Services.AddScoped<HelloReplyGenerator>(); // the simple Phase 1 reply (Bot:UseAi = false)
 builder.Services.AddScoped<IReplyGenerator, SwitchingReplyGenerator>();
-builder.Services.AddHostedService<MessageProcessingService>();
+builder.Services.AddSingleton<MessageProcessingService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MessageProcessingService>());
 builder.Services.AddSingleton<IPhoneSyncQueue, PhoneSyncQueue>(); // coexistence: history + contacts from the phone
 builder.Services.AddScoped<PhoneAppSync>();
 builder.Services.AddHostedService<PhoneSyncService>();
@@ -110,6 +114,7 @@ if (!DashboardSetup.HasBuiltDashboard(app.Environment))
 app.MapGet("/health", () => Results.Ok("healthy"));
 app.MapControllers();
 app.MapDashboard();
+app.MapLinkedWhatsAppBridge();
 app.MapSitePages(); // public website: /site, /site/privacy, /site/terms
 
 app.Run();
