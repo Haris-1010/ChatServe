@@ -1,3 +1,4 @@
+using ChatServe.Api.Ai;
 using ChatServe.Api.Data;
 using ChatServe.Api.Messaging;
 using ChatServe.Api.Orders;
@@ -239,7 +240,8 @@ public static class OperationsEndpoints
             return Results.Ok(list.Select(c => new
             {
                 c.Id, c.Phone, c.Name, c.LastMessageAt, c.BotPausedUntil,
-                LastRole = c.Last?.Role, LastText = c.Last?.Text,
+                LastRole = c.Last?.Role,
+                LastText = c.Last is { Role: ChatRole.Bot } last ? BotRules.FormatReplyForDisplay(last.Text) : c.Last?.Text,
                 IsSimulated = IsSimulated(c.Phone),
             }));
         });
@@ -252,7 +254,11 @@ public static class OperationsEndpoints
                 .Select(m => new { m.Id, m.Role, m.Text, m.CreatedAt, m.InputTokens, m.OutputTokens, m.CacheReadTokens })
                 .ToListAsync(ct);
             msgs.Reverse();
-            return Results.Ok(msgs);
+            return Results.Ok(msgs.Select(m => new
+            {
+                m.Id, m.Role, Text = m.Role == ChatRole.Bot ? BotRules.FormatReplyForDisplay(m.Text) : m.Text,
+                m.CreatedAt, m.InputTokens, m.OutputTokens, m.CacheReadTokens,
+            }));
         });
 
         // Staff reply to the customer themselves (on WhatsApp, from the restaurant's number).

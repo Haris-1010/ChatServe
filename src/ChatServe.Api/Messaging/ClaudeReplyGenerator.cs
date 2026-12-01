@@ -123,6 +123,10 @@ public sealed class ClaudeReplyGenerator(
             interactive = fb.Buttons;
             staffAlerts.AddRange(fb.StaffAlerts.Select(a => new StaffAlert(a)));
         }
+        else if (fb is null && CatalogReply.TryBuild(restaurant, text, ru) is { } catalog)
+        {
+            reply = catalog;
+        }
         else
         {
             // A feedback comment was saved (fb.Reply null): the AI still answers it, in case it also asks for something.

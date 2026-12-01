@@ -15,7 +15,7 @@ public static partial class CustomerText
     private static readonly HashSet<string> RomanUrduWords =
     [
         "hai", "hain", "ho", "hy", "kar", "karo", "karein", "karen", "kr", "krdo", "kardo", "krna", "karna", "kya", "kia",
-        "ka", "ki", "ke", "ko", "mein", "mujhe", "mjhe", "mujhay", "aap", "ap", "apka", "aapka", "bhai", "bhej", "bhejo",
+        "ka", "ki", "ke", "ko", "mein", "mujhe", "mujy", "mjhe", "mujhay", "aap", "ap", "apka", "aapka", "bhai", "bhej", "bhejo", "dikhao", "dekhao", "dikha",
         "bhejdo", "bhejein", "chahiye", "chahye", "chahiay", "nahi", "nai", "nahin", "haan", "han", "ji", "jee", "theek", "thik",
         "gea", "gaya", "gya", "gayi", "kab", "kitna", "kitne", "kitni", "abhi", "wala", "wali", "dein", "sath", "saath",
         "aur", "yar", "yaar", "salam", "assalam", "aoa", "shukriya", "jazakallah", "kahan", "kaise", "kesa", "kaisa", "hoga",

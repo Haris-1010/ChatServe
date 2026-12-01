@@ -240,6 +240,34 @@ public class ButtonTests
     }
 
     [Fact]
+    public async Task Menu_request_lists_real_product_prices_and_active_deals_in_the_message()
+    {
+        await using var c = await NewAsync();
+        var restaurant = await c.Db.Restaurants.SingleAsync();
+        restaurant.BusinessType = BusinessType.Shop;
+        restaurant.Currency = "Rs";
+        c.Db.MenuItems.AddRange(
+            new MenuItem { RestaurantId = restaurant.Id, Category = "Attars", Name = "White Oud", Price = 1200 },
+            new MenuItem { RestaurantId = restaurant.Id, Category = "Attars", Name = "Arba Pura", Price = 1500 },
+            new MenuItem { RestaurantId = restaurant.Id, Category = "Attars", Name = "Sold Out Oud", Price = 800, IsAvailable = false });
+        c.Db.Deals.AddRange(
+            new Deal { RestaurantId = restaurant.Id, Name = "Attar Pair", Price = 2500, Details = "White Oud and Arba Pura" },
+            new Deal { RestaurantId = restaurant.Id, Name = "Expired Deal", Price = 900, Details = "Expired", IsActive = false });
+        await c.Db.SaveChangesAsync();
+
+        var reply = await c.Generator().GenerateReplyAsync(Text(CustomerPhone, "menu dikhao") with { FromLinkedDevice = true }, default);
+        Assert.Contains("*Attars*", reply);
+        Assert.Contains("White Oud — Rs 1,200", reply);
+        Assert.Contains("Arba Pura — Rs 1,500", reply);
+        Assert.Contains("*Abhi ki deals*", reply);
+        Assert.Contains("Attar Pair — Rs 2,500 (White Oud and Arba Pura)", reply);
+        Assert.DoesNotContain("Sold Out Oud", reply);
+        Assert.DoesNotContain("Expired Deal", reply);
+        Assert.Empty(c.Ai.Calls);
+        Assert.Null(c.Buttons.Value);
+    }
+
+    [Fact]
     public void Prompt_tells_the_ai_to_prefer_taps()
     {
         var restaurant = new Restaurant { Name = "X", WhatsAppPhoneNumberId = "1" };

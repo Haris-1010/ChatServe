@@ -50,7 +50,11 @@ public static partial class BotRules
         return cleaned == text ? text : Clean(cleaned);
     }
 
-    [GeneratedRegex(@"\[Choices shown\s*:[^\]]*\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    internal static string FormatReplyForDisplay(string text) => ChoiceNote().Replace(text, match =>
+        string.Join('\n', match.Groups[1].Value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select((choice, index) => $"{index + 1}. {choice}")));
+
+    [GeneratedRegex(@"\[Choices shown\s*:([^\]]*)\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ChoiceNote();
 
     [GeneratedRegex(@"\n{3,}")]

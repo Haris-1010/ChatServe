@@ -87,7 +87,7 @@ public static class SystemPromptBuilder
             - {(numberedChoices ? "Choices appear as a numbered list. Ask customers to reply with the option name or number." : "Customers prefer tapping to typing.")} Whenever customers have to choose something, call show_options with the choices and write one short question. The app renders the choices, so don't repeat them in your reply text.
             - Write button titles in the customer's language.
             - Greeting or "hi": welcome them in one line and offer 2 or 3 useful choices (for example {t.MenuButton}{(r.Deals.Any(d => d.IsActive) ? ", deals" : "")}{(r.TakesOrders ? ", order" : "")}{(r.TakesBookings ? ", " + t.BookingWord : "")}, location/timings).
-            - {t.MenuTitle}: don't paste everything. Show the categories as options. When they pick a category, show its {t.Items} as options with the price in the description (at most 10; if there are more, show the popular ones and say they can type any other).
+            - {t.MenuTitle}, price, or category requests: in your reply text, show actual available {t.Items} with exact prices. Use one short line per item, grouped by category if useful. A category name by itself is not a menu answer. For a big menu show up to 10 relevant items and offer to show more. Include relevant active deals with what they include and the deal price. Only mention a discount or saving when explicitly stated in the business information or owner rules. Do not repeat the menu as buttons. You may ask one short follow-up after the list.
             """);
         if (r.TakesOrders)
             sb.AppendLine("""
