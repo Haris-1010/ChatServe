@@ -31,6 +31,7 @@ public static class LinkedWhatsAppEndpoints
                 restaurant.LinkedWhatsAppRequested,
                 Active = restaurant.LinkedWhatsAppActiveSince != null,
                 GroupId = restaurant.LinkedWhatsAppGroupId,
+                StaffNumbers = restaurant.StaffWhatsAppNumber,
                 status.State,
                 status.Qr,
                 status.Phone,
@@ -80,6 +81,12 @@ public static class LinkedWhatsAppEndpoints
         {
             var restaurant = await db.Restaurants.FindAsync([rid], ct);
             if (restaurant is null || !restaurant.LinkedWhatsAppRequested) return Results.NotFound();
+            if (input.GroupId is null)
+            {
+                restaurant.LinkedWhatsAppGroupId = null;
+                await db.SaveChangesAsync(ct);
+                return Results.NoContent();
+            }
             if (string.IsNullOrWhiteSpace(input.GroupId) || input.GroupId.Length > 120)
                 return RestaurantEndpoints.Bad("Select a kitchen group from the list.");
             try
@@ -93,6 +100,17 @@ public static class LinkedWhatsAppEndpoints
             restaurant.LinkedWhatsAppActiveSince ??= clock.GetUtcNow();
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
+        });
+
+        one.MapPut("/staff-numbers", async (int rid, StaffNumbersInput input, AppDbContext db, CancellationToken ct) =>
+        {
+            var restaurant = await db.Restaurants.FindAsync([rid], ct);
+            if (restaurant is null) return Results.NotFound();
+            var (numbers, error) = StaffNumbers.Normalize(input.StaffNumbers);
+            if (error is not null) return RestaurantEndpoints.Bad(error);
+            restaurant.StaffWhatsAppNumber = numbers;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { StaffNumbers = numbers });
         });
 
         one.MapDelete("", async (int rid, AppDbContext db, LinkedWhatsAppClient bridge, CancellationToken ct) =>
@@ -184,5 +202,6 @@ public static class LinkedWhatsAppEndpoints
         statusCode: StatusCodes.Status503ServiceUnavailable);
 
     public sealed record GroupInput(string? GroupId);
+    public sealed record StaffNumbersInput(string? StaffNumbers);
     public sealed record BridgeMessage(string? Id, string? From, string? Type, string? Text, DateTimeOffset Timestamp);
 }

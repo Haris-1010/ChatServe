@@ -59,12 +59,12 @@ const statusText: Record<string, string> = {
             @if (setup.state === 'connected') {
               <label class="field"><span>Kitchen WhatsApp group</span>
                 <select [ngModel]="selection()" (ngModelChange)="selection.set($event)" [disabled]="loadingGroups()">
-                  <option value="">Choose a group</option>
+                  <option value="">No kitchen group</option>
                   @for (group of groups(); track group.id) { <option [value]="group.id">{{ group.name }}</option> }
                 </select>
               </label>
               <div class="row">
-                <button type="button" class="btn primary" [disabled]="!selection() || busy() || loadingGroups()" (click)="saveGroup()">{{ setup.active ? 'Save group' : 'Enable bot and group alerts' }}</button>
+                <button type="button" class="btn primary" [disabled]="selection() === (setup.groupId ?? '') || busy() || loadingGroups()" (click)="saveGroup()">{{ setup.active ? 'Save group' : 'Enable bot and group alerts' }}</button>
                 <button type="button" class="btn ghost" [disabled]="loadingGroups()" (click)="loadGroups()">Refresh groups</button>
               </div>
               @if (!groups().length && !loadingGroups()) { <small class="muted">If the kitchen group is missing, add the restaurant number to it and refresh.</small> }
@@ -72,9 +72,19 @@ const statusText: Record<string, string> = {
           </section>
         </div>
 
+        <form class="card form-col" (ngSubmit)="saveStaffNumbers()">
+          <h2>3. Send alerts to staff numbers</h2>
+          <p class="muted linked-note">Staff can receive confirmed orders directly on WhatsApp and manage orders by replying. Use staff numbers with or without a kitchen group.</p>
+          <label class="field"><span>Staff WhatsApp numbers</span>
+            <input name="staffNumbers" [ngModel]="staffInput()" (ngModelChange)="staffInput.set($event)" placeholder="+92 300 1234567, +92 333 1234567" [disabled]="busy()" />
+          </label>
+          <small class="muted">Include the country code and separate numbers with commas. Clear the field and save to remove all staff numbers.</small>
+          <div class="row"><button type="submit" class="btn primary" [disabled]="busy() || staffInput() === (setup.staffNumbers ?? '')">Save staff numbers</button></div>
+        </form>
+
         <section class="card form-col">
-          <div class="card-head"><h2>3. Try an order</h2><span class="pill" [class.ok]="setup.voiceConfigured">Voice notes {{ setup.voiceConfigured ? 'configured' : 'not configured' }}</span></div>
-          <p class="muted linked-note">From another phone, send the restaurant a menu question, place an order and confirm it. Check the kitchen group and the Orders page.</p>
+          <div class="card-head"><h2>4. Try an order</h2><span class="pill" [class.ok]="setup.voiceConfigured">Voice notes {{ setup.voiceConfigured ? 'configured' : 'not configured' }}</span></div>
+          <p class="muted linked-note">From another phone, send the restaurant a menu question, place an order and confirm it. Check the Orders page and your configured WhatsApp alert recipients.</p>
           @if (!setup.voiceConfigured) {
             <p class="muted linked-note">Add an OpenAI API key under <b>Settings → Voice notes</b> to transcribe voice notes. Claude will answer the transcribed text.</p>
           }
@@ -101,6 +111,7 @@ export class LinkedWhatsAppPage {
   readonly state = signal<LinkedWhatsAppStatus | null>(null);
   readonly groups = signal<LinkedWhatsAppGroup[]>([]);
   readonly selection = signal('');
+  readonly staffInput = signal('');
   readonly busy = signal(false);
   readonly loadError = signal('');
   readonly loadingGroups = signal(false);
@@ -114,6 +125,7 @@ export class LinkedWhatsAppPage {
       this.state.set(null);
       this.groups.set([]);
       this.selection.set('');
+      this.staffInput.set('');
       this.loadError.set('');
       this.busy.set(false);
       this.loadingGroups.set(false);
@@ -131,6 +143,7 @@ export class LinkedWhatsAppPage {
           this.state.set(setup);
           this.loadError.set('');
           if (!previous || previous.groupId !== setup.groupId) this.selection.set(setup.groupId ?? '');
+          if (!previous || this.staffInput() === (previous.staffNumbers ?? '')) this.staffInput.set(setup.staffNumbers ?? '');
           if (setup.state === 'connected' && previous?.state !== 'connected') void this.loadGroups();
           previous = setup;
         } catch (error) {
@@ -169,10 +182,22 @@ export class LinkedWhatsAppPage {
   }
 
   saveGroup() {
-    const group = this.selection();
+    const group = this.selection() || null;
     return this.perform(async rid => {
       await this.api.saveLinkedWhatsAppGroup(rid, group);
-      this.toasts.ok('Kitchen group saved. WhatsApp Web replies are enabled.');
+      this.toasts.ok(group ? 'Kitchen group saved. WhatsApp Web replies are enabled.' : 'Kitchen group alerts turned off.');
+    });
+  }
+
+  saveStaffNumbers() {
+    const numbers = this.staffInput();
+    const version = this.version;
+    return this.perform(async rid => {
+      const saved = await this.api.saveLinkedWhatsAppStaffNumbers(rid, numbers);
+      if (version !== this.version) return;
+      this.staffInput.set(saved.staffNumbers ?? '');
+      this.state.update(setup => setup && { ...setup, staffNumbers: saved.staffNumbers });
+      this.toasts.ok('Staff numbers saved.');
     });
   }
 

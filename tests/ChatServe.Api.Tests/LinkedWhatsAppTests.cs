@@ -10,6 +10,60 @@ namespace ChatServe.Api.Tests;
 
 public class LinkedWhatsAppTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Confirmed_orders_alert_saved_staff_numbers_with_or_without_a_group(bool groupEnabled)
+    {
+        var (factory, dashboard) = await DashboardApiTests.LoggedInAsync();
+        await using var _ = factory;
+        var rid = await DashboardApiTests.RestaurantIdAsync(dashboard);
+        var route = $"/api/restaurants/{rid}/linked-whatsapp";
+        const string customerPhone = "923041112222";
+        const string group = "120123456789@g.us";
+        var now = DateTimeOffset.UtcNow;
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var restaurant = await db.Restaurants.SingleAsync(r => r.Id == rid);
+            restaurant.LinkedWhatsAppRequested = true;
+            restaurant.LinkedWhatsAppActiveSince = now.AddMinutes(-5);
+            restaurant.LinkedWhatsAppGroupId = group;
+            var customer = new Customer { RestaurantId = rid, Phone = customerPhone };
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+            db.Orders.Add(new Order
+            {
+                RestaurantId = rid, CustomerId = customer.Id, Phone = customerPhone, CustomerName = "Test customer",
+                Status = OrderStatus.PendingConfirmation, Type = OrderType.Takeaway, CreatedAt = now, UpdatedAt = now,
+                Total = 900, Items = [new OrderItem { Name = "Biryani", Quantity = 2 }],
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var bad = await dashboard.PutAsJsonAsync($"{route}/staff-numbers", new { staffNumbers = "03001234567" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var save = await dashboard.PutAsJsonAsync($"{route}/staff-numbers",
+            new { staffNumbers = "+92 300 1234567, +92 333 1234567, 923001234567" });
+        save.EnsureSuccessStatusCode();
+        Assert.Equal("923001234567,923331234567", (await save.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("staffNumbers").GetString());
+        if (!groupEnabled)
+            Assert.Equal(HttpStatusCode.NoContent, (await dashboard.PutAsJsonAsync($"{route}/group", new { groupId = (string?)null })).StatusCode);
+
+        using var bridge = factory.CreateClient();
+        bridge.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", DashboardApiTests.BridgeSecret);
+        var confirm = await bridge.PostAsJsonAsync($"/api/internal/linked-whatsapp/sessions/{rid}/messages",
+            new { id = "test-confirm", from = customerPhone, type = "text", text = "confirm", timestamp = now });
+        Assert.Equal(HttpStatusCode.NoContent, confirm.StatusCode);
+        Assert.Equal(new[] { "923001234567", "923331234567" }, factory.WhatsApp.Sent
+            .Where(message => message.Body.Contains("NEW ORDER")).Select(message => message.To));
+        var alerts = await bridge.GetAsync($"/api/internal/linked-whatsapp/sessions/{rid}/alerts");
+        Assert.Equal(groupEnabled ? HttpStatusCode.OK : HttpStatusCode.NotFound, alerts.StatusCode);
+        if (groupEnabled)
+            Assert.Equal(group, Assert.Single((await alerts.Content.ReadFromJsonAsync<JsonElement[]>())!).GetProperty("groupId").GetString());
+    }
+
     [Fact]
     public async Task Connected_phone_can_enable_replies_without_a_kitchen_group()
     {

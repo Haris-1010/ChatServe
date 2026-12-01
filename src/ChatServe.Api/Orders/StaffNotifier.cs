@@ -9,9 +9,6 @@ public interface IStaffNotifier
     /// <param name="exceptPhone">A staff number to skip (e.g. the one who sent the command).</param>
     /// <param name="buttons">Buttons under the message (e.g. Prep / Rider gaya / Delivered on a new order).</param>
     Task NotifyAsync(Restaurant restaurant, string text, CancellationToken ct, string? exceptPhone = null, InteractiveMessage? buttons = null);
-
-    Task NotifyNewOrderAsync(Restaurant restaurant, string text, CancellationToken ct, InteractiveMessage? buttons = null) =>
-        NotifyAsync(restaurant, text, ct, buttons: buttons);
 }
 
 /// <summary>
@@ -22,12 +19,6 @@ public interface IStaffNotifier
 /// </summary>
 public sealed class WhatsAppStaffNotifier(IWhatsAppClient whatsApp, SimulationContext simulation, ILogger<WhatsAppStaffNotifier> logger) : IStaffNotifier
 {
-    public Task NotifyNewOrderAsync(Restaurant restaurant, string text, CancellationToken ct, InteractiveMessage? buttons = null) =>
-        // The linked connector reads unsent confirmed orders directly from the database.
-        restaurant.LinkedWhatsAppActiveSince is not null && !simulation.IsActive
-            ? Task.CompletedTask
-            : NotifyAsync(restaurant, text, ct, buttons: buttons);
-
     public async Task NotifyAsync(Restaurant restaurant, string text, CancellationToken ct, string? exceptPhone = null, InteractiveMessage? buttons = null)
     {
         if (simulation.IsActive)
@@ -39,7 +30,8 @@ public sealed class WhatsAppStaffNotifier(IWhatsAppClient whatsApp, SimulationCo
         var numbers = StaffNumbers.Parse(restaurant.StaffWhatsAppNumber);
         if (numbers.Count == 0)
         {
-            logger.LogWarning("Restaurant {Restaurant} has no StaffWhatsAppNumber; staff alert only logged:\n{Text}", restaurant.Name, text);
+            if (restaurant.LinkedWhatsAppActiveSince is null)
+                logger.LogWarning("Restaurant {Restaurant} has no staff WhatsApp numbers", restaurant.Name);
             return;
         }
 
@@ -57,7 +49,7 @@ public sealed class WhatsAppStaffNotifier(IWhatsAppClient whatsApp, SimulationCo
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // If the 24-hour window is closed Meta returns an error (131047). The other numbers and the customer's flow must not stop.
-                logger.LogError(ex, "Staff alert to {Restaurant} ({Number}) failed (24h window closed?)", restaurant.Name, number);
+                logger.LogError(ex, "Staff alert to {Restaurant} ({Number}) failed", restaurant.Name, WhatsAppClient.Mask(number));
             }
         }
     }
@@ -65,7 +57,7 @@ public sealed class WhatsAppStaffNotifier(IWhatsAppClient whatsApp, SimulationCo
 
 /// <summary>For the dashboard's chat simulator (scoped). When active, staff alerts are collected here instead of going to WhatsApp.</summary>
 /// <summary>A message for the staff numbers, optionally with buttons.</summary>
-public sealed record StaffAlert(string Text, InteractiveMessage? Buttons = null, bool IsNewOrder = false)
+public sealed record StaffAlert(string Text, InteractiveMessage? Buttons = null)
 {
     public static implicit operator StaffAlert(string text) => new(text);
 }

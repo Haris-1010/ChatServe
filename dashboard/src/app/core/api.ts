@@ -189,6 +189,7 @@ export interface TrainingFile { fileName: string; text?: string; imageBase64?: s
 
 export interface LinkedWhatsAppStatus {
   configured: boolean; linkedWhatsAppRequested: boolean; active: boolean; groupId: string | null;
+  staffNumbers: string | null;
   state: string; qr: string | null; phone: string | null; voiceConfigured: boolean;
 }
 export interface LinkedWhatsAppGroup { id: string; name: string; }
@@ -251,7 +252,10 @@ export class Api {
   pairLinkedWhatsApp(rid: number) { return this.post<void>(`/api/restaurants/${rid}/linked-whatsapp/pair`); }
   enableLinkedWhatsApp(rid: number) { return this.post<void>(`/api/restaurants/${rid}/linked-whatsapp/enable`); }
   linkedWhatsAppGroups(rid: number) { return this.get<LinkedWhatsAppGroup[]>(`/api/restaurants/${rid}/linked-whatsapp/groups`); }
-  saveLinkedWhatsAppGroup(rid: number, groupId: string) { return this.put<void>(`/api/restaurants/${rid}/linked-whatsapp/group`, { groupId }); }
+  saveLinkedWhatsAppGroup(rid: number, groupId: string | null) { return this.put<void>(`/api/restaurants/${rid}/linked-whatsapp/group`, { groupId }); }
+  saveLinkedWhatsAppStaffNumbers(rid: number, staffNumbers: string) {
+    return this.put<{staffNumbers: string | null}>(`/api/restaurants/${rid}/linked-whatsapp/staff-numbers`, { staffNumbers });
+  }
   disconnectLinkedWhatsApp(rid: number) {
     return firstValueFrom(this.http.delete<{ message: string }>(`${API_BASE}/api/restaurants/${rid}/linked-whatsapp`));
   }
