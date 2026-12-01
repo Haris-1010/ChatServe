@@ -18,7 +18,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
         <b>1. Bot rules</b>
         <div class="muted small">
           Tell the bot what to do, in your own words. One rule per line, in English or Roman Urdu. No code needed:
-          the bot follows these from the next message. Facts like prices and timings go in {{ terms.items }} and Business info.
+          the bot follows these from the next message. Set prices for automatic orders in {{ terms.items }} and hours in Business info.
         </div>
       </div>
 
@@ -52,7 +52,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
         <b>2. Teach the bot how you talk (example chats)</b>
         <div class="muted small">
           Add old WhatsApp chats with your customers. The bot copies your tone, greetings and way of writing
-          (for example Roman Urdu, "Ji sir", "bhai"). Prices and timings always come from {{ terms.items }} and Business info, not from these chats.
+          (for example Roman Urdu, "Ji sir", "bhai"). You can also paste a standalone price list here. Saved {{ terms.items }} take priority, and staff confirm availability for items listed only here.
         </div>
       </div>
 
@@ -63,6 +63,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
           <li><b>Screenshots:</b> upload chat screenshots (JPG/PNG). The AI reads the text out of them.</li>
           <li><b>Or type / paste</b> example conversations below, like:<br />
             <code>Customer: menu bhej dein</code><br /><code>Business: Ji zaroor! Ye rahi details 😊</code></li>
+          <li><b>Price list:</b> paste only the catalog, with a category heading followed by one item per line, like <code>Chicken Biryani: Rs. 650</code>.</li>
         </ul>
         5 to 10 good chats are enough. Phone numbers are hidden automatically. Check the text and remove anything private before saving.
       </div>

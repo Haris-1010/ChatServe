@@ -16,16 +16,29 @@ internal static partial class CatalogReply
         const int dealLimit = 5;
         var items = restaurant.MenuItems.Where(item => item.IsAvailable).OrderBy(item => item.SortOrder).ThenBy(item => item.Id).ToArray();
         var deals = restaurant.Deals.Where(deal => deal.IsActive).OrderBy(deal => deal.Id).ToArray();
-        if (items.Length == 0 && deals.Length == 0)
+        var additional = TrainingMenu.ReadAdditionalItems(restaurant);
+        if (items.Length == 0 && deals.Length == 0 && additional.Count == 0)
             return romanUrdu ? "Abhi koi item available nahi hai. Aap kya dhoond rahe hain?" : "Nothing is listed as available right now. What are you looking for?";
 
         var title = BusinessTerms.For(restaurant.BusinessType).MenuTitle;
         var result = new StringBuilder().AppendLine($"*{title}*");
-        foreach (var category in items.Take(itemLimit).GroupBy(item => item.Category))
+        var shownItems = Math.Min(items.Length, itemLimit - Math.Min(5, additional.Count));
+        foreach (var category in items.Take(shownItems).GroupBy(item => item.Category))
         {
             result.AppendLine().AppendLine($"*{Short(category.Key, 60)}*");
             foreach (var item in category)
                 result.AppendLine($"- {Short(item.Name, 85)} — {restaurant.Currency} {Money.Format(item.Price)}");
+        }
+
+        if (additional.Count > 0)
+        {
+            result.AppendLine().AppendLine(romanUrdu ? "*Aur items (availability staff se check karein)*" : "*More items (check availability with staff)*");
+            foreach (var category in additional.Take(itemLimit - shownItems).GroupBy(item => item.Category))
+            {
+                result.AppendLine($"*{Short(category.Key, 60)}*");
+                foreach (var item in category)
+                    result.AppendLine($"- {Short(item.Name, 85)} — {restaurant.Currency} {Money.Format(item.Price)}");
+            }
         }
 
         if (deals.Length > 0)
@@ -36,7 +49,7 @@ internal static partial class CatalogReply
         }
 
         result.AppendLine();
-        if (items.Length > itemLimit || deals.Length > dealLimit)
+        if (items.Length > shownItems || additional.Count > itemLimit - shownItems || deals.Length > dealLimit)
             result.Append(romanUrdu ? "Aur options ke liye category ya item ka naam bata dein." : "Tell me a category or item name to see more options.");
         else
             result.Append(romanUrdu ? "Aapko kaunsa item pasand aaya?" : "Which item would you like to know more about?");

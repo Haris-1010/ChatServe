@@ -246,6 +246,7 @@ public class ButtonTests
         var restaurant = await c.Db.Restaurants.SingleAsync();
         restaurant.BusinessType = BusinessType.Shop;
         restaurant.Currency = "Rs";
+        restaurant.TrainingExamples = "Attars\nWhite Oud: Rs. 500\nMukhallat Al Oud: Rs. 2,200\nSold Out Oud: Rs. 800";
         c.Db.MenuItems.AddRange(
             new MenuItem { RestaurantId = restaurant.Id, Category = "Attars", Name = "White Oud", Price = 1200 },
             new MenuItem { RestaurantId = restaurant.Id, Category = "Attars", Name = "Arba Pura", Price = 1500 },
@@ -259,12 +260,28 @@ public class ButtonTests
         Assert.Contains("*Attars*", reply);
         Assert.Contains("White Oud — Rs 1,200", reply);
         Assert.Contains("Arba Pura — Rs 1,500", reply);
+        Assert.Contains("Mukhallat Al Oud — Rs 2,200", reply);
+        Assert.Contains("availability staff se check karein", reply);
+        Assert.DoesNotContain("White Oud — Rs 500", reply);
         Assert.Contains("*Abhi ki deals*", reply);
         Assert.Contains("Attar Pair — Rs 2,500 (White Oud and Arba Pura)", reply);
         Assert.DoesNotContain("Sold Out Oud", reply);
         Assert.DoesNotContain("Expired Deal", reply);
         Assert.Empty(c.Ai.Calls);
         Assert.Null(c.Buttons.Value);
+    }
+
+    [Fact]
+    public void Example_conversations_are_not_used_as_live_price_lists()
+    {
+        var restaurant = new Restaurant
+        {
+            Name = "Shop", WhatsAppPhoneNumberId = "1", Currency = "Rs",
+            TrainingExamples = "Customer: How much?\nBusiness: Here is yesterday's menu\nAttars\nWhite Oud: Rs. 500",
+        };
+        var prompt = SystemPromptBuilder.Build(restaurant);
+        Assert.DoesNotContain("# Additional catalog entries supplied by the owner", prompt);
+        Assert.Contains("# Example chats from this business", prompt);
     }
 
     [Fact]

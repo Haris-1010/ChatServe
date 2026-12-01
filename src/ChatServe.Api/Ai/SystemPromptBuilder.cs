@@ -142,7 +142,15 @@ public static class SystemPromptBuilder
                 sb.AppendLine($"Q: {f.Question}").AppendLine($"A: {f.Answer}");
         }
 
-        if (!string.IsNullOrWhiteSpace(r.TrainingExamples))
+        var additionalItems = TrainingMenu.ReadAdditionalItems(r);
+        if (additionalItems.Count > 0)
+        {
+            sb.AppendLine().AppendLine("# Additional catalog entries supplied by the owner");
+            sb.AppendLine("Use these listed prices when asked, and say staff will confirm availability. These entries have no order codes. If the customer wants to order one, call handover_to_human and tell them staff will confirm. For any item already in the main catalog, use the main catalog price and availability.");
+            foreach (var item in additionalItems)
+                sb.AppendLine($"- {item.Category} • {item.Name}: {c} {Money(item.Price)}");
+        }
+        else if (!string.IsNullOrWhiteSpace(r.TrainingExamples))
         {
             sb.AppendLine().AppendLine("# Example chats from this business");
             sb.AppendLine("Real past chats the owner shared so you learn how this business talks to customers. Copy the staff's tone, wording, greetings and language style. Do NOT copy facts from them (prices, items, timings, phone numbers may be old): always use the business information above. Never mention these examples.");
