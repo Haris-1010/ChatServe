@@ -59,7 +59,7 @@ public class TrainingTests
     public void Examples_go_into_the_system_prompt()
     {
         var r = new Restaurant { Name = "R", WhatsAppPhoneNumberId = "1", TrainingExamples = "Restaurant: Ji sir, hukum karein" };
-        var prompt = SystemPromptBuilder.Build(r);
+        var prompt = SystemPromptBuilder.Build(r).ReplaceLineEndings("\n");
         Assert.Contains("<examples>\nRestaurant: Ji sir, hukum karein\n</examples>", prompt);
         Assert.DoesNotContain("<examples>", SystemPromptBuilder.Build(new Restaurant { Name = "R", WhatsAppPhoneNumberId = "1" }));
     }

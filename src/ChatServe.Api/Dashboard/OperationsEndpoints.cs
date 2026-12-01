@@ -27,9 +27,29 @@ public static class OperationsEndpoints
             var dayStart = new DateTimeOffset(pkNow.Date, Money.PakistanOffset).ToUniversalTime(); // midnight today in Pakistan (Postgres needs UTC)
 
             var orders = db.Orders.AsNoTracking().Where(o => o.RestaurantId == rid);
-            var todayConfirmed = orders.Where(o => o.ConfirmedAt >= dayStart && o.Status != OrderStatus.Cancelled);
             var botToday = db.ChatMessages.AsNoTracking()
                 .Where(m => m.RestaurantId == rid && m.CreatedAt >= dayStart && m.Role == ChatRole.Bot);
+
+            var orderCounts = await orders.GroupBy(_ => 1).Select(g => new
+            {
+                Today = g.Count(o => o.ConfirmedAt >= dayStart && o.Status != OrderStatus.Cancelled),
+                Revenue = g.Sum(o => o.ConfirmedAt >= dayStart && o.Status != OrderStatus.Cancelled ? o.Total : 0),
+                Active = g.Count(o => o.Status == OrderStatus.Confirmed || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.OutForDelivery),
+                Pending = g.Count(o => o.Status == OrderStatus.PendingConfirmation),
+            }).FirstOrDefaultAsync(ct);
+            var customerCounts = await db.Customers.AsNoTracking().Where(c => c.RestaurantId == rid)
+                .GroupBy(_ => 1).Select(g => new
+                {
+                    Total = g.Count(),
+                    Today = g.Count(c => c.LastMessageAt >= dayStart),
+                    Paused = g.Count(c => c.BotPausedUntil > now),
+                }).FirstOrDefaultAsync(ct);
+            var botCounts = await botToday.GroupBy(_ => 1).Select(g => new
+            {
+                Total = g.Count(),
+                Input = g.Sum(m => (long?)m.InputTokens),
+                Output = g.Sum(m => (long?)m.OutputTokens),
+            }).FirstOrDefaultAsync(ct);
 
             var recent = await orders.Where(o => o.Status != OrderStatus.PendingConfirmation)
                 .OrderByDescending(o => o.CreatedAt).Take(6)
@@ -56,17 +76,16 @@ public static class OperationsEndpoints
                 RepliesLeft = limit is { } l ? Math.Max(0, l - repliesThisMonth) : (int?)null,
                 RatingCount30Days = ratingCount,
                 AverageRating30Days = ratingCount == 0 ? (double?)null : Math.Round(await ratings.AverageAsync(o => (double)o.Rating!.Value, ct), 1),
-                OrdersToday = await todayConfirmed.CountAsync(ct),
-                RevenueToday = await todayConfirmed.SumAsync(o => (decimal?)o.Total, ct) ?? 0,
-                ActiveOrders = await orders.CountAsync(o =>
-                    o.Status == OrderStatus.Confirmed || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.OutForDelivery, ct),
-                AwaitingConfirmation = await orders.CountAsync(o => o.Status == OrderStatus.PendingConfirmation, ct),
-                Customers = await db.Customers.CountAsync(c => c.RestaurantId == rid, ct),
-                ChatsToday = await db.Customers.CountAsync(c => c.RestaurantId == rid && c.LastMessageAt >= dayStart, ct),
-                BotRepliesToday = await botToday.CountAsync(ct),
-                InputTokensToday = await botToday.SumAsync(m => (long?)m.InputTokens, ct) ?? 0,
-                OutputTokensToday = await botToday.SumAsync(m => (long?)m.OutputTokens, ct) ?? 0,
-                PausedChats = await db.Customers.CountAsync(c => c.RestaurantId == rid && c.BotPausedUntil > now, ct),
+                OrdersToday = orderCounts?.Today ?? 0,
+                RevenueToday = orderCounts?.Revenue ?? 0,
+                ActiveOrders = orderCounts?.Active ?? 0,
+                AwaitingConfirmation = orderCounts?.Pending ?? 0,
+                Customers = customerCounts?.Total ?? 0,
+                ChatsToday = customerCounts?.Today ?? 0,
+                BotRepliesToday = botCounts?.Total ?? 0,
+                InputTokensToday = botCounts?.Input ?? 0,
+                OutputTokensToday = botCounts?.Output ?? 0,
+                PausedChats = customerCounts?.Paused ?? 0,
                 UpcomingBookings = await db.TableBookings.CountAsync(b =>
                     b.RestaurantId == rid && b.BookingTime >= now && b.Status != BookingStatus.Cancelled, ct),
                 RecentOrders = recent,
@@ -74,6 +93,16 @@ public static class OperationsEndpoints
         });
 
         // ---- Orders ----
+        one.MapGet("/order-alerts", async (int rid, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var cutoff = clock.GetUtcNow().AddHours(-1);
+            return await db.Orders.AsNoTracking()
+                .Where(o => o.RestaurantId == rid && o.ConfirmedAt >= cutoff && !o.Phone.StartsWith(SimulatorPhonePrefix))
+                .OrderByDescending(o => o.ConfirmedAt).ThenByDescending(o => o.Id)
+                .Select(o => new { o.Id, o.CustomerName, o.Type, o.ConfirmedAt })
+                .Take(100).ToListAsync(ct);
+        });
+
         one.MapGet("/orders", async (int rid, string? status, int? days, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var q = db.Orders.AsNoTracking().Include(o => o.Items).Where(o => o.RestaurantId == rid);

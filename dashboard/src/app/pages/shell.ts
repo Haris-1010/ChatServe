@@ -3,11 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Api, CurrentRestaurant } from '../core/api';
 import { Auth } from '../core/auth';
+import { OrderAlerts } from '../core/order-alerts';
 import { errorText, Toasts } from '../core/toast';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, OrderAlerts],
   styles: [`
     .usage-banner { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 14px; text-decoration: none;
       background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); color: var(--text); font-size: 14px;
@@ -95,6 +96,7 @@ import { errorText, Toasts } from '../core/toast';
           </div>
           @if (!onAdminPage() && restaurants.current; as r) {
             <span class="pill" [class.ok]="r.isBotEnabled" [class.warn]="!r.isBotEnabled">Bot {{ r.isBotEnabled ? 'ON' : 'OFF' }}</span>
+            <app-order-alerts />
           }
         </header>
         <main class="content">

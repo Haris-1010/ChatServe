@@ -67,6 +67,7 @@ public class OwnerLoginTests
 
         // Another restaurant's data, menu edits and chats are off limits
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"/api/restaurants/{other}/orders")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"/api/restaurants/{other}/order-alerts")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"/api/restaurants/{other}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync($"/api/restaurants/{other}/menu",
             new { category = "X", name = "Hack", price = 1, isAvailable = true })).StatusCode);

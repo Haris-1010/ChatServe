@@ -430,6 +430,8 @@ namespace ChatServe.Api.Data.Migrations
 
                     b.HasIndex("RestaurantId", "FeedbackAt");
 
+                    b.HasIndex("RestaurantId", "ConfirmedAt", "Id");
+
                     b.HasIndex("RestaurantId", "Status", "CreatedAt");
 
                     b.ToTable("Orders");

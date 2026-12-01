@@ -163,6 +163,7 @@ public class DashboardApiTests
         var active = await c.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/orders?status=active");
         var order = active.EnumerateArray().Single();
         Assert.Equal("Confirmed", order.GetProperty("status").GetString());
+        Assert.Empty((await c.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/order-alerts")).EnumerateArray());
 
         // Staff change the status: no WhatsApp for a simulator customer, only the chat log
         var id = order.GetProperty("id").GetInt32();
@@ -176,6 +177,27 @@ public class DashboardApiTests
         var overview = await c.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/overview");
         Assert.Equal(1, overview.GetProperty("ordersToday").GetInt32());
         Assert.Equal(2600m, overview.GetProperty("revenueToday").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Order_alerts_include_recent_confirmed_orders_but_exclude_drafts_and_old_orders()
+    {
+        var (factory, client) = await LoggedInAsync();
+        await using var _ = factory;
+        var rid = await RestaurantIdAsync(client);
+        var now = DateTimeOffset.UtcNow;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Orders.AddRange(
+                new Order { RestaurantId = rid, CustomerName = "New", Phone = "923001234567", Status = OrderStatus.Preparing, ConfirmedAt = now },
+                new Order { RestaurantId = rid, CustomerName = "Draft", Phone = "923001234567", Status = OrderStatus.PendingConfirmation },
+                new Order { RestaurantId = rid, CustomerName = "Old", Phone = "923001234567", Status = OrderStatus.Completed, ConfirmedAt = now.AddHours(-2) });
+            await db.SaveChangesAsync();
+        }
+
+        var alerts = await client.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/order-alerts");
+        Assert.Equal("New", alerts.EnumerateArray().Single().GetProperty("customerName").GetString());
     }
 
     [Fact]

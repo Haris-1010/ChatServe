@@ -37,6 +37,7 @@ export interface RestaurantProfile {
 }
 
 export interface MenuItem { id: number; category: string; name: string; description: string | null; price: number; isAvailable: boolean; sortOrder: number; }
+export interface OrderAlert { id: number; customerName: string; type: OrderType; confirmedAt: string; }
 export interface Deal { id: number; name: string; details: string; price: number; isActive: boolean; }
 export interface Faq { id: number; question: string; answer: string; }
 export interface Zone { id: number; name: string; charge: number; isActive: boolean; }
@@ -259,6 +260,7 @@ export class Api {
   remove(rid: number, kind: 'menu' | 'deals' | 'faqs' | 'zones', id: number) { return this.del(`/api/restaurants/${rid}/${kind}/${id}`); }
 
   overview(rid: number) { return this.get<Overview>(`/api/restaurants/${rid}/overview`); }
+  orderAlerts(rid: number) { return this.get<OrderAlert[]>(`/api/restaurants/${rid}/order-alerts`); }
   orders(rid: number, status?: string, days?: number) { return this.get<Order[]>(`/api/restaurants/${rid}/orders`, { status, days }); }
   setOrderStatus(rid: number, id: number, status: OrderStatus, notifyCustomer: boolean) {
     return this.put<{ order: Order; notifyError: string | null }>(`/api/restaurants/${rid}/orders/${id}/status`, { status, notifyCustomer });

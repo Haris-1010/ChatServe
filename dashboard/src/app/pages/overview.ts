@@ -9,10 +9,13 @@ import { errorText, Toasts } from '../core/toast';
   selector: 'app-overview',
   imports: [RouterLink],
   template: `
-    <div class="page-head">
-      <h1>Home</h1>
-      <button class="btn ghost" (click)="refresh()">↻ Refresh</button>
-    </div>
+    <section class="workspace-intro">
+      <div><h1>Restaurant overview</h1><p>See today’s orders, sales and customer conversations at a glance.</p></div>
+      <div class="row">
+        <a class="btn workspace-action" routerLink="/orders">View orders →</a>
+        <button class="btn workspace-action secondary" (click)="refresh()">Refresh</button>
+      </div>
+    </section>
 
     @if (stats(); as s) {
       <div class="stats">

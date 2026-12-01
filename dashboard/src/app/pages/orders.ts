@@ -32,12 +32,16 @@ const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }[]
       }
     </div>
 
-    @if (orders().length === 0 && !loading()) {
-      <div class="card empty"><p class="muted">No orders match this filter. This page refreshes every 10 seconds.</p></div>
+    <label class="field order-search"><span>Find an order</span>
+      <input type="search" placeholder="Order number, customer or phone" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </label>
+
+    @if (!visibleOrders().length) {
+      <div class="card empty"><p class="muted" role="status">{{ loading() ? 'Loading orders…' : 'No orders match your search and filter.' }}</p></div>
     }
 
     <div class="order-grid">
-      @for (o of orders(); track o.id) {
+      @for (o of visibleOrders(); track o.id) {
         <article class="card order">
           <div class="order-head">
             <div><b>#{{ o.id }}</b> · {{ typeLabel[o.type] }}</div>
@@ -78,6 +82,13 @@ export class OrdersPage {
   private api = inject(Api);
   private toasts = inject(Toasts);
   orders = signal<Order[]>([]);
+  search = signal('');
+  visibleOrders = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    if (!query) return this.orders();
+    return this.orders().filter(order => String(order.id).includes(query.replace(/^#/, ''))
+      || order.customerName.toLowerCase().includes(query) || order.phone.includes(query.replace(/^\+/, '')));
+  });
   filter = signal<Filter>('active');
   loading = signal(true);
   busy = signal<number | null>(null);
@@ -96,19 +107,29 @@ export class OrdersPage {
   ];
   private current = onRestaurant(rid => this.load(rid), 10);
   private rid = computed(() => this.current.id()!);
+  private request = 0;
+  private displayedRestaurant?: number;
 
   async load(rid: number) {
+    const request = ++this.request;
+    if (this.displayedRestaurant !== rid) {
+      this.displayedRestaurant = rid;
+      this.orders.set([]);
+      this.loading.set(true);
+    }
     try {
-      this.orders.set(await this.api.orders(rid, this.filter() || undefined));
+      const orders = await this.api.orders(rid, this.filter() || undefined);
+      if (request === this.request && this.rid() === rid) this.orders.set(orders);
     } catch (e) {
-      this.toasts.error(errorText(e));
+      if (request === this.request && this.rid() === rid) this.toasts.error(errorText(e));
     } finally {
-      this.loading.set(false);
+      if (request === this.request && this.rid() === rid) this.loading.set(false);
     }
   }
 
   setFilter(f: Filter) {
     this.filter.set(f);
+    this.orders.set([]);
     this.loading.set(true);
     this.load(this.rid());
   }
@@ -134,7 +155,7 @@ export class OrdersPage {
   exportCsv() {
     downloadCsv(`orders-${new Date().toISOString().slice(0, 10)}.csv`, [
       ['Order', 'Status', 'Type', 'Customer', 'Phone', 'Area', 'Address', 'Items', 'Subtotal', 'Delivery', 'Total', 'Payment', 'Created'],
-      ...this.orders().map(o => [
+      ...this.visibleOrders().map(o => [
         o.id, ORDER_STATUS_LABEL[o.status], o.type, o.customerName, o.phone, o.deliveryArea, o.deliveryAddress,
         o.items.map(i => `${i.quantity}x ${i.name}`).join('; '), o.subtotal, o.deliveryCharge, o.total, o.paymentMethod,
         new Date(o.createdAt).toLocaleString('en-PK'),

@@ -61,7 +61,7 @@ public class BotSetupTests
         var r = Shop();
         r.BotInstructions = "- Always ask for size and colour";
         r.WelcomeMessage = "Assalam o alaikum! Zara Lawn mein khush aamdeed";
-        var prompt = SystemPromptBuilder.Build(r);
+        var prompt = SystemPromptBuilder.Build(r).ReplaceLineEndings("\n");
 
         Assert.Contains("<owner_rules>\n- Always ask for size and colour\n</owner_rules>", prompt);
         Assert.True(prompt.IndexOf("<owner_rules>", StringComparison.Ordinal) < prompt.IndexOf("# How to reply", StringComparison.Ordinal));

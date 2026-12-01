@@ -117,6 +117,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         b.Entity<Order>(e =>
         {
             e.HasIndex(x => new { x.RestaurantId, x.Status, x.CreatedAt });
+            e.HasIndex(x => new { x.RestaurantId, x.ConfirmedAt, x.Id });
             e.HasIndex(x => new { x.CustomerId, x.Status });
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(25);
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(15);
