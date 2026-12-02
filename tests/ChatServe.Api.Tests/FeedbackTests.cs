@@ -82,7 +82,7 @@ public class FeedbackTests
         var list = Assert.IsType<InteractiveMessage>(c.Buttons.Value);
         Assert.True(list.IsList);
         Assert.Equal(5, list.Options.Count);
-        Assert.Equal($"rate:{order.Id}:5", list.Options[0].Id);
+        Assert.Equal($"rate:{order.Id}:1", list.Options[0].Id);
         Assert.Contains("received order", Assert.Single(c.Staff.Alerts));
         Assert.Empty(c.Ai.Calls);
 
@@ -120,7 +120,7 @@ public class FeedbackTests
         var thanks = await gen.GenerateReplyAsync(Msg("5"), default);
         await c.Db.Entry(order).ReloadAsync();
         Assert.Equal(5, order.Rating);
-        Assert.Contains("⭐⭐⭐⭐⭐", thanks);
+        Assert.Contains("5/5", thanks);
         Assert.DoesNotContain(c.Staff.Alerts, a => a.Contains("Low rating"));
 
         // "ok" after a good rating: fixed thanks, no comment saved, no AI
@@ -237,6 +237,6 @@ public class FeedbackTests
         var list = JsonSerializer.SerializeToElement(WhatsAppClient.BuildInteractive("92300", "Rate", FeedbackFlow.RatingList(7, false)));
         var l = list.GetProperty("interactive");
         Assert.Equal("list", l.GetProperty("type").GetString());
-        Assert.Equal("rate:7:5", l.GetProperty("action").GetProperty("sections")[0].GetProperty("rows")[0].GetProperty("id").GetString());
+        Assert.Equal("rate:7:1", l.GetProperty("action").GetProperty("sections")[0].GetProperty("rows")[0].GetProperty("id").GetString());
     }
 }

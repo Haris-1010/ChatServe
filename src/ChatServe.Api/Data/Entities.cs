@@ -202,6 +202,14 @@ public sealed class MenuItem
     public decimal Price { get; set; }
     public bool IsAvailable { get; set; } = true;
     public int SortOrder { get; set; }
+    public MenuItemPhoto? Photo { get; set; }
+}
+
+public sealed class MenuItemPhoto
+{
+    public int MenuItemId { get; set; }
+    public required string MimeType { get; set; }
+    public required byte[] Data { get; set; }
 }
 
 public sealed class Deal

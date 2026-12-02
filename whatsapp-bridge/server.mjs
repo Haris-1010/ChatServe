@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import qrCode from 'qrcode';
 import whatsapp from 'whatsapp-web.js';
 
-const { Client, LocalAuth } = whatsapp;
+const { Client, LocalAuth, MessageMedia } = whatsapp;
 const secret = process.env.BRIDGE_SECRET;
 if (!secret || secret.length < 32) throw new Error('Set BRIDGE_SECRET to the same generated secret as LinkedWhatsApp__SharedSecret.');
 const backend = new URL(process.env.CHATSERVE_URL ?? 'http://127.0.0.1:5040');
@@ -222,12 +222,12 @@ async function reconcile() {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = 24 * 1024) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of request) {
     bytes += chunk.length;
-    if (bytes > 24 * 1024) throw new RequestError(413, 'Request too large.');
+    if (bytes > limit) throw new RequestError(413, 'Request too large.');
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
@@ -243,7 +243,7 @@ async function route(request, response) {
   if (request.url === '/health' && request.method === 'GET') return json(response, 200, { ok: true });
   const hash = createHash('sha256').update(request.headers.authorization ?? '').digest();
   if (!timingSafeEqual(hash, secretHash)) return json(response, 401, { error: 'Unauthorized.' });
-  const match = /^\/sessions\/(\d{1,10})(?:\/(groups|messages|media))?$/.exec(request.url ?? '');
+  const match = /^\/sessions\/(\d{1,10})(?:\/(groups|messages|media|images))?$/.exec(request.url ?? '');
   if (!match) return json(response, 404, { error: 'Unknown endpoint.' });
   const id = Number(match[1]);
   const action = match[2];
@@ -264,13 +264,18 @@ async function route(request, response) {
     return json(response, 200, chats.filter(chat => chat.isGroup && !chat.isReadOnly
       && groupChat.test(chat.id?._serialized ?? '')).map(chat => ({ id: chat.id._serialized, name: chat.name })));
   }
-  if (action === 'messages' && request.method === 'POST') {
-    const { to, text } = await readJson(request);
-    if (typeof to !== 'string' || !phoneNumber.test(to) || typeof text !== 'string' || !text.trim())
+  if (['messages', 'images'].includes(action) && request.method === 'POST') {
+    const isImage = action === 'images';
+    const { to, text, data, mimeType, caption } = await readJson(request, isImage ? 3 * 1024 * 1024 : undefined);
+    if (typeof to !== 'string' || !phoneNumber.test(to) || (!isImage && (typeof text !== 'string' || !text.trim())))
       throw new RequestError(400, 'Invalid recipient or message.');
+    if (isImage && (typeof caption !== 'string' || typeof data !== 'string' || !['image/png', 'image/jpeg'].includes(mimeType)
+        || !data || Buffer.byteLength(data, 'base64') > 2 * 1024 * 1024))
+      throw new RequestError(400, 'Invalid product photo.');
     const chatId = session.chatsByPhone.get(to) ?? (await session.client.getNumberId(to))?._serialized;
     if (!chatId || !directChat.test(chatId)) throw new RequestError(404, 'WhatsApp number could not be found.');
-    const sent = await session.client.sendMessage(chatId, text.slice(0, 4096), { sendSeen: false });
+    const content = isImage ? new MessageMedia(mimeType, data, mimeType === 'image/png' ? 'product.png' : 'product.jpg') : text.slice(0, 4096);
+    const sent = await session.client.sendMessage(chatId, content, { sendSeen: false, ...(isImage && { caption: caption.slice(0, 1024) }) });
     return json(response, 200, { id: sent?.id?._serialized ?? null });
   }
   if (action === 'media' && request.method === 'POST') {

@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ChatServe.Api.Ai;
 using ChatServe.Api.Data;
+using ChatServe.Api.Orders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +12,53 @@ namespace ChatServe.Api.Tests;
 
 public class LinkedWhatsAppTests
 {
+    [Fact]
+    public async Task Saved_product_photo_is_sent_with_an_emoji_free_reply_and_price_caption()
+    {
+        var (factory, dashboard) = await DashboardApiTests.LoggedInAsync();
+        await using var _ = factory;
+        var rid = await DashboardApiTests.RestaurantIdAsync(dashboard);
+        int itemId;
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var restaurant = await db.Restaurants.SingleAsync(r => r.Id == rid);
+            restaurant.LinkedWhatsAppRequested = true;
+            restaurant.LinkedWhatsAppActiveSince = now.AddMinutes(-5);
+            restaurant.Currency = "Rs";
+            var item = new MenuItem { RestaurantId = rid, Category = "Belts", Name = "Waxed Tan Belt", Price = 1789 };
+            db.MenuItems.Add(item);
+            await db.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        var path = $"/api/restaurants/{rid}/menu/{itemId}/photo";
+        Assert.Equal(HttpStatusCode.BadRequest, (await dashboard.PutAsync(path, new StringContent("not a photo"))).StatusCode);
+        var data = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+2lcEAAAAASUVORK5CYII=");
+        using var file = new ByteArrayContent(data);
+        Assert.Equal(HttpStatusCode.NoContent, (await dashboard.PutAsync(path, file)).StatusCode);
+        Assert.Equal(data, await dashboard.GetByteArrayAsync(path));
+
+        factory.Ai.ToolScript = async (_, executor) =>
+        {
+            var result = await executor.ExecuteAsync(RestaurantTools.ShowProductPhotos,
+                FakeChatCompletionClient.Input(new { item_codes = new[] { $"M{itemId}" } }), default);
+            Assert.False(result.IsError);
+            return new AiResult("Ji, ye Waxed Tan Belt hai. 😊", false, 10, 10, 0);
+        };
+        using var bridge = factory.CreateClient();
+        bridge.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", DashboardApiTests.BridgeSecret);
+        var reply = await bridge.PostAsJsonAsync($"/api/internal/linked-whatsapp/sessions/{rid}/messages",
+            new { id = "photo-request", from = "923041112222", type = "text", text = "belt dikha do", timestamp = now });
+        Assert.Equal(HttpStatusCode.NoContent, reply.StatusCode);
+        Assert.Equal("Ji, ye Waxed Tan Belt hai.", Assert.Single(factory.WhatsApp.Sent).Body);
+        var photo = Assert.Single(factory.WhatsApp.Images);
+        Assert.Equal("Waxed Tan Belt — Rs 1,789", photo.Caption);
+        Assert.Equal("image/png", photo.Image.MimeType);
+        Assert.Equal(data, photo.Image.Data);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

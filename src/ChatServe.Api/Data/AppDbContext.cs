@@ -9,6 +9,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<MenuItemPhoto> MenuItemPhotos => Set<MenuItemPhoto>();
     public DbSet<Deal> Deals => Set<Deal>();
     public DbSet<Faq> Faqs => Set<Faq>();
     public DbSet<Customer> Customers => Set<Customer>();
@@ -88,6 +89,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(x => new { x.RestaurantId, x.Category });
             e.Property(x => x.Price).HasPrecision(10, 2);
             e.HasOne<Restaurant>().WithMany(r => r.MenuItems).HasForeignKey(x => x.RestaurantId);
+            e.HasOne(x => x.Photo).WithOne().HasForeignKey<MenuItemPhoto>(x => x.MenuItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MenuItemPhoto>(e =>
+        {
+            e.HasKey(x => x.MenuItemId);
+            e.Property(x => x.MimeType).HasMaxLength(20);
         });
 
         b.Entity<Deal>(e =>

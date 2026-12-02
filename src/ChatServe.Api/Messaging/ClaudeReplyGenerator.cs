@@ -25,13 +25,14 @@ public sealed class ClaudeReplyGenerator(
     IWhatsAppClient? media = null,
     UsageAlerts? usageAlerts = null,
     FeedbackFlow? feedback = null,
-    ReplyButtons? buttons = null) : IReplyGenerator
+    ReplyButtons? buttons = null,
+    ReplyPhotos? photos = null) : IReplyGenerator
 {
     public const string NonTextReply =
-        "Sorry, I can only read text messages for now. Please type your question. 🙏";
+        "I couldn't read that message. Could you type your question?";
 
     public const string FallbackReply =
-        "Sorry, we're having trouble replying right now. Our staff will contact you soon. 🙏";
+        "Sorry, I couldn't get that. Our team can help you shortly.";
 
     public async Task<string?> GenerateReplyAsync(IncomingMessage message, CancellationToken ct)
     {
@@ -131,14 +132,18 @@ public sealed class ClaudeReplyGenerator(
         {
             // A feedback comment was saved (fb.Reply null): the AI still answers it, in case it also asks for something.
             if (fb is not null) staffAlerts.AddRange(fb.StaffAlerts.Select(a => new StaffAlert(a)));
-            var tools = new OrderToolExecutor(orders, restaurant, customer, now, ru);
+            var photoIds = (await db.MenuItems.AsNoTracking().Where(m => m.RestaurantId == restaurant.Id && m.IsAvailable && m.Photo != null)
+                .Select(m => m.Id).ToListAsync(ct)).ToHashSet();
+            var tools = new OrderToolExecutor(orders, restaurant, customer, now, ru, photoIds);
             var history = WithCurrentTime(await LoadHistoryAsync(customer.Id, ct), now, PendingNote(pending, restaurant.Currency));
             var failed = false;
             try
             {
-                var prompt = SystemPromptBuilder.Build(restaurant, numberedChoices: message.FromLinkedDevice);
-                result = await ai.CompleteAsync(prompt, history, RestaurantTools.Build(restaurant), tools, ct);
-                result = result with { Text = BotRules.RemoveChoiceNotes(result.Text) };
+                var prompt = SystemPromptBuilder.Build(restaurant, numberedChoices: message.FromLinkedDevice, photoIds);
+                result = await ai.CompleteAsync(prompt, history, RestaurantTools.Build(restaurant, photoIds.Count > 0), tools, ct);
+                var textWithoutNotes = BotRules.RemoveChoiceNotes(result.Text);
+                var cleaned = textWithoutNotes is null ? null : CustomerFacingText.WithoutEmoji(textWithoutNotes);
+                result = result with { Text = string.IsNullOrWhiteSpace(cleaned) ? null : cleaned };
                 logger.LogInformation(
                     "AI reply for {Restaurant}: in={In} out={Out} cacheRead={Cache} cacheWrite={CacheWrite} tools={Tools} refused={Refused}",
                     restaurant.Name, result.InputTokens, result.OutputTokens, result.CacheReadTokens, result.CacheWriteTokens, result.ToolCalls, result.Refused);
@@ -147,6 +152,8 @@ public sealed class ClaudeReplyGenerator(
                 // instead of telling the customer something went wrong.
                 if (!result.Refused && result.Text is null && tools.Options is not null && !tools.HandedOver && tools.Draft is null)
                     result = result with { Text = CustomerText.ChooseBelow(ru) };
+                else if (!result.Refused && result.Text is null && tools.PhotoItemIds.Count > 0 && !tools.HandedOver && tools.Draft is null)
+                    result = result with { Text = ru ? "Ye rahein photos." : "Here are the photos." };
 
                 failed = result.Refused || result.Text is null;
                 reply = failed
@@ -174,7 +181,14 @@ public sealed class ClaudeReplyGenerator(
                 interactive = DraftButtons(ru); // the order summary always gets Confirm / Change / Cancel
             else if (!failed && !tools.HandedOver && tools.Options is not null)
                 interactive = aiOptions = tools.Options;
+
+            if (photos is not null && !failed && !tools.HandedOver)
+                photos.ItemIds = tools.PhotoItemIds;
         }
+
+        reply = CustomerFacingText.WithoutEmoji(reply);
+        interactive = CustomerFacingText.WithoutEmoji(interactive);
+        if (aiOptions is not null) aiOptions = interactive;
 
         var botMessage = new ChatMessage
         {
@@ -239,7 +253,7 @@ public sealed class ClaudeReplyGenerator(
     }
 
     public const string HandoverReply =
-        "Thank you! A member of our team will reply to you here soon. 🙏";
+        "A member of our team will reply here shortly.";
 
     public const string ConfirmId = "order:confirm";
     public const string ChangeId = "order:change";

@@ -336,6 +336,25 @@ namespace ChatServe.Api.Data.Migrations
                     b.ToTable("MenuItems");
                 });
 
+            modelBuilder.Entity("ChatServe.Api.Data.MenuItemPhoto", b =>
+                {
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("MenuItemId");
+
+                    b.ToTable("MenuItemPhotos");
+                });
+
             modelBuilder.Entity("ChatServe.Api.Data.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -885,6 +904,15 @@ namespace ChatServe.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ChatServe.Api.Data.MenuItemPhoto", b =>
+                {
+                    b.HasOne("ChatServe.Api.Data.MenuItem", null)
+                        .WithOne("Photo")
+                        .HasForeignKey("ChatServe.Api.Data.MenuItemPhoto", "MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ChatServe.Api.Data.Order", b =>
                 {
                     b.HasOne("ChatServe.Api.Data.Customer", null)
@@ -949,6 +977,11 @@ namespace ChatServe.Api.Data.Migrations
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ChatServe.Api.Data.MenuItem", b =>
+                {
+                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("ChatServe.Api.Data.Order", b =>

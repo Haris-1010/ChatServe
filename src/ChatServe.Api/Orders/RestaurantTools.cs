@@ -18,13 +18,14 @@ public static class RestaurantTools
     public const string BookTable = "book_table";
     public const string HandoverToHuman = "handover_to_human";
     public const string ShowOptions = "show_options";
+    public const string ShowProductPhotos = "show_product_photos";
 
     /// <summary>Ids of the choices the AI puts under its reply: "opt:1", "opt:2"... The tap comes back as the option's title.</summary>
     public const string OptionIdPrefix = "opt:";
 
     public const string NoArea = "none";
 
-    public static IReadOnlyList<AiTool> Build(Restaurant r)
+    public static IReadOnlyList<AiTool> Build(Restaurant r, bool hasProductPhotos = false)
     {
         var areas = r.DeliveryZones.Where(z => z.IsActive).OrderBy(z => z.Id).Select(z => z.Name).Append(NoArea).ToArray();
         var terms = BusinessTerms.For(r.BusinessType);
@@ -146,6 +147,13 @@ public static class RestaurantTools
             "customer has to pick something: a category, an item, quantity, order type, delivery area, payment method, yes/no. " +
             "The customer's tap comes back to you as the option's title. Always also write a short reply text.",
             Json(showOptions)));
+        if (hasProductPhotos)
+            tools.Add(new AiTool(ShowProductPhotos, "Send saved photos for up to three relevant products when the customer asks to see them. Use only M codes marked PHOTO AVAILABLE.",
+                Json(new
+                {
+                    type = "object", additionalProperties = false, required = new[] { "item_codes" },
+                    properties = new { item_codes = new { type = "array", minItems = 1, maxItems = 3, items = new { type = "string" } } },
+                })));
         return tools;
     }
 
@@ -157,19 +165,41 @@ public static class RestaurantTools
 /// so the reply generator can act on them after the AI call.
 /// </summary>
 public sealed class OrderToolExecutor(
-    OrderService orders, Restaurant restaurant, Customer customer, DateTimeOffset now, bool romanUrdu = false) : IToolExecutor
+    OrderService orders, Restaurant restaurant, Customer customer, DateTimeOffset now, bool romanUrdu = false,
+    IReadOnlySet<int>? availablePhotos = null) : IToolExecutor
 {
     public Order? Draft { get; private set; }
     public bool HandedOver { get; private set; }
 
     /// <summary>Choices the AI asked to show under its reply (show_options), or null.</summary>
     public InteractiveMessage? Options { get; private set; }
+    public List<int> PhotoItemIds { get; } = [];
     public List<StaffAlert> StaffAlerts { get; } = [];
 
     public async Task<ToolOutcome> ExecuteAsync(string name, IReadOnlyDictionary<string, JsonElement> input, CancellationToken ct)
     {
         switch (name)
         {
+            case RestaurantTools.ShowProductPhotos:
+            {
+                if (availablePhotos is null || !input.TryGetValue("item_codes", out var codes) ||
+                    codes.ValueKind != JsonValueKind.Array || codes.GetArrayLength() is < 1 or > 3)
+                    return new ToolOutcome("Choose one to three item codes marked PHOTO AVAILABLE.", IsError: true);
+                var selected = new List<int>();
+                foreach (var code in codes.EnumerateArray())
+                {
+                    if (code.ValueKind != JsonValueKind.String || code.GetString() is not { Length: > 1 } value ||
+                        value[0] != 'M' || !int.TryParse(value.AsSpan(1), out var id) || !availablePhotos.Contains(id))
+                        return new ToolOutcome("One of those products has no photo. Use only the codes marked PHOTO AVAILABLE.", IsError: true);
+                    selected.Add(id);
+                }
+                var combined = PhotoItemIds.Concat(selected).Distinct().ToArray();
+                if (combined.Length > 3) return new ToolOutcome("At most three photos fit in one reply.", IsError: true);
+                PhotoItemIds.Clear();
+                PhotoItemIds.AddRange(combined);
+                return new ToolOutcome("Photos queued. Reply briefly with the relevant item names and saved prices.");
+            }
+
             case RestaurantTools.PlaceOrder:
             {
                 var type = Str(input, "order_type") switch

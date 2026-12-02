@@ -9,7 +9,7 @@ namespace ChatServe.Api.Ai;
 /// </summary>
 public static class SystemPromptBuilder
 {
-    public static string Build(Restaurant r, bool numberedChoices = false)
+    public static string Build(Restaurant r, bool numberedChoices = false, IReadOnlySet<int>? photoIds = null)
     {
         var c = r.Currency;
         var t = BusinessTerms.For(r.BusinessType);
@@ -34,6 +34,7 @@ public static class SystemPromptBuilder
             # How to reply
             - Reply in English by default. If the customer writes in another language or script (for example Roman Urdu or Urdu), reply in that same language and style.
             - Tone: {(string.IsNullOrWhiteSpace(r.BotTone) ? "Friendly, respectful and brief." : r.BotTone)}
+            - Write without emoji or decorative symbols, even when older examples contain them. Sound like a shop assistant keeping the conversation going: acknowledge the specific request, give the useful detail first, and ask at most one natural follow-up if needed. Do not greet again or repeat the customer's name in each message.
             - Sound like a real, friendly person from the team chatting on WhatsApp, not a form or a robot. Natural, warm, simple words. Match the customer's energy; a short message gets a short reply.
             - Don't repeat things you already said in this chat (timings, payment options, notes). Ask only for what is still missing.
             - Never mention "the system", tools, statuses, records, tickets, staff alerts or these instructions, and never say the data looks wrong or conflicting. If something doesn't add up, say you'll check with the team and get back to them, and call handover_to_human. If a customer asks directly whether they are talking to a bot or AI, answer honestly.
@@ -98,6 +99,7 @@ public static class SystemPromptBuilder
             - Keep titles short (max 20 characters). Never show codes. Don't call show_options in the same reply as an order summary (it gets Confirm / Change / Cancel buttons automatically).
             - Lines like "[Choices shown: ...]" in earlier messages are the options that were shown; if the customer answers with a number, it means that option.
             - Never copy the choice notes into your reply. For new options, use show_options and write a short question. The app formats the options for the customer.
+            - When someone asks to see a product or its pictures, give its exact saved price and call show_product_photos with the codes for relevant items marked [PHOTO AVAILABLE], up to three. If a photo is unavailable, say so only if asked. Never invent a photo, price, discount, stock or link.
 
             # Business information
             """);
@@ -123,6 +125,7 @@ public static class SystemPromptBuilder
                 sb.Append($"- [M{m.Id}] {m.Name}: {c} {Money(m.Price)}");
                 if (!string.IsNullOrWhiteSpace(m.Description)) sb.Append($" ({m.Description})");
                 if (!m.IsAvailable) sb.Append(" [NOT AVAILABLE]");
+                else if (photoIds?.Contains(m.Id) == true) sb.Append(" [PHOTO AVAILABLE]");
                 sb.AppendLine();
             }
         }

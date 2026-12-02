@@ -195,7 +195,11 @@ public static class RestaurantEndpoints
         // ---- Menu ----
         one.MapGet("/menu", async (int rid, AppDbContext db, CancellationToken ct) =>
             await db.MenuItems.AsNoTracking().Where(m => m.RestaurantId == rid)
-                .OrderBy(m => m.SortOrder).ThenBy(m => m.Id).ToListAsync(ct));
+                .OrderBy(m => m.SortOrder).ThenBy(m => m.Id)
+                .Select(m => new { m.Id, m.RestaurantId, m.Category, m.Name, m.Description, m.Price, m.IsAvailable, m.SortOrder, HasPhoto = m.Photo != null })
+                .ToListAsync(ct));
+
+        MenuPhotoEndpoints.Map(one);
 
         one.MapPost("/menu", async (int rid, MenuItemInput input, AppDbContext db, CancellationToken ct) =>
         {

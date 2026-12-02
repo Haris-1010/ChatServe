@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, CurrentRestaurant, Deal, Faq, MenuItem, money, Zone } from '../core/api';
 import { onRestaurant } from '../core/page';
@@ -34,6 +34,13 @@ type Kind = 'menu' | 'deals' | 'faqs' | 'zones';
           <datalist id="cats">@for (c of categories(); track c) { <option [value]="c"></option> }</datalist>
         </section>
 
+        @if (photoPreview(); as photo) {
+          <section class="card form-col">
+            <div class="card-head"><h2>{{ photo.name }}</h2><button type="button" class="btn ghost" (click)="closePhoto()">Close preview</button></div>
+            <img class="product-photo" [src]="photo.url" [alt]="photo.name" />
+          </section>
+        }
+
         @for (cat of categories(); track cat) {
           <section class="card flush">
             <h2 class="pad">{{ cat }}</h2>
@@ -55,7 +62,17 @@ type Kind = 'menu' | 'deals' | 'faqs' | 'zones';
                       <td class="muted hide-sm">{{ m.description }}</td>
                       <td class="num">{{ money(m.price) }}</td>
                       <td><label class="switch"><input type="checkbox" [checked]="m.isAvailable" (change)="toggle(m)" /><span></span></label></td>
-                      <td class="actions"><button class="btn ghost sm" (click)="edit('menu', m)">Edit</button><button class="btn danger-ghost sm" (click)="del('menu', m.id, m.name)">🗑</button></td>
+                      <td class="actions">
+                        @if (m.hasPhoto) {
+                          <button type="button" class="btn ghost sm" (click)="viewPhoto(m)">View photo</button>
+                          <button type="button" class="btn ghost sm" [disabled]="photoBusy()" (click)="removePhoto(m)">Remove photo</button>
+                        }
+                        <label class="btn ghost sm photo-picker" [class.disabled]="photoBusy()">
+                          {{ m.hasPhoto ? 'Replace photo' : 'Add photo' }}
+                          <input type="file" accept="image/jpeg,image/png" [disabled]="photoBusy()" (change)="uploadPhoto(m, $event)" />
+                        </label>
+                        <button class="btn ghost sm" (click)="edit('menu', m)">Edit</button><button class="btn danger-ghost sm" (click)="del('menu', m.id, m.name)">🗑</button>
+                      </td>
                     </tr>
                   }
                 }
@@ -159,6 +176,12 @@ type Kind = 'menu' | 'deals' | 'faqs' | 'zones';
       }
     }
   `,
+  styles: [`
+    .product-photo { display: block; max-width: min(100%, 28rem); max-height: 24rem; object-fit: contain; }
+    .photo-picker { position: relative; cursor: pointer; }
+    .photo-picker:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+    .photo-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  `],
 })
 export class MenuPage {
   private api = inject(Api);
@@ -180,6 +203,8 @@ export class MenuPage {
   faqs = signal<Faq[]>([]);
   zones = signal<Zone[]>([]);
   editing = signal<string | null>(null);
+  photoBusy = signal(false);
+  photoPreview = signal<{ url: string; name: string } | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   draft: any = {};
   newItem = { category: '', name: '', description: '', price: 0, isAvailable: true };
@@ -188,8 +213,51 @@ export class MenuPage {
   newZone = { name: '', charge: 0, isActive: true };
   money = money;
   categories = computed(() => [...new Set(this.menu().map(m => m.category))]);
-  private current = onRestaurant(rid => this.load(rid));
+  private current = onRestaurant(rid => { this.closePhoto(); void this.load(rid); });
   private rid = computed(() => this.current.id()!);
+
+  constructor() { inject(DestroyRef).onDestroy(() => this.closePhoto()); }
+
+  closePhoto() {
+    const photo = this.photoPreview();
+    if (photo) URL.revokeObjectURL(photo.url);
+    this.photoPreview.set(null);
+  }
+
+  async viewPhoto(item: MenuItem) {
+    const rid = this.rid();
+    try {
+      const photo = await this.api.menuPhoto(rid, item.id);
+      if (this.rid() !== rid) return;
+      this.closePhoto();
+      this.photoPreview.set({ url: URL.createObjectURL(photo), name: item.name });
+    } catch (error) { this.toasts.error(errorText(error)); }
+  }
+
+  uploadPhoto(item: MenuItem, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void this.changePhoto(item, file);
+  }
+
+  removePhoto(item: MenuItem) { return this.changePhoto(item, null); }
+
+  private async changePhoto(item: MenuItem, file: File | null) {
+    if (this.photoBusy()) return;
+    if (file && file.size > 2 * 1024 * 1024) { this.toasts.error('Choose a JPG or PNG photo under 2 MB.'); return; }
+    const rid = this.rid();
+    this.photoBusy.set(true);
+    try {
+      if (file) await this.api.saveMenuPhoto(rid, item.id, file);
+      else await this.api.removeMenuPhoto(rid, item.id);
+      if (this.rid() !== rid) return;
+      this.closePhoto();
+      this.menu.update(items => items.map(row => row.id === item.id ? { ...row, hasPhoto: !!file } : row));
+      this.toasts.ok(file ? 'Photo saved.' : 'Photo removed.');
+    } catch (error) { this.toasts.error(errorText(error)); }
+    finally { this.photoBusy.set(false); }
+  }
 
   byCategory(cat: string) { return this.menu().filter(m => m.category === cat); }
 

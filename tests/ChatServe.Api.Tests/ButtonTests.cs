@@ -226,17 +226,17 @@ public class ButtonTests
                 options = new[] { new { title = "📋 Menu", description = "" }, new { title = "🔥 Deals", description = "" } },
                 list_button = "",
             }), default);
-            return new AiResult("Assalam o alaikum! Kya dekhna chahenge?\n\n[Choices shown: 📋 Menu | 🔥 Deals]", false, 100, 10, 0, 1);
+            return new AiResult("Assalam o alaikum! Kya dekhna chahenge? 😊\n\n[Choices shown: 📋 Menu | 🔥 Deals]", false, 100, 10, 0, 1);
         };
 
         var reply = await c.Generator().GenerateReplyAsync(Text(CustomerPhone, "hi"), default);
 
         Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?", reply);
-        Assert.Equal(["📋 Menu", "🔥 Deals"], c.Buttons.Value!.Options.Select(o => o.Title));
-        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n1. 📋 Menu\n2. 🔥 Deals".Replace("\n", Environment.NewLine),
+        Assert.Equal(["Menu", "Deals"], c.Buttons.Value!.Options.Select(o => o.Title));
+        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n1. Menu\n2. Deals".Replace("\n", Environment.NewLine),
             c.Buttons.Value.AsPlainText(reply!));
         var saved = await c.Db.ChatMessages.Where(m => m.Role == ChatRole.Bot).SingleAsync();
-        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n[Choices shown: 📋 Menu | 🔥 Deals]", saved.Text);
+        Assert.Equal("Assalam o alaikum! Kya dekhna chahenge?\n\n[Choices shown: Menu | Deals]", saved.Text);
     }
 
     [Fact]

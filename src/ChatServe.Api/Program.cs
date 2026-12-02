@@ -69,6 +69,7 @@ builder.Services.AddScoped<UsageAlerts>();
 builder.Services.AddScoped<SimulationContext>();
 builder.Services.AddScoped<FeedbackFlow>();
 builder.Services.AddScoped<ChatServe.Api.WhatsApp.ReplyButtons>(); // buttons under the reply to the current message
+builder.Services.AddScoped<ReplyPhotos>();
 
 // ---- Message pipeline ----
 builder.Services.AddSingleton<IMessageQueue, MessageQueue>();

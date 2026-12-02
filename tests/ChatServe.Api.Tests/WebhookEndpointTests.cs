@@ -16,6 +16,13 @@ public sealed class FakeWhatsAppClient : IWhatsAppClient
 {
     public ConcurrentQueue<(string PhoneNumberId, string To, string Body)> Sent { get; } = new();
     public ConcurrentQueue<string> Read { get; } = new();
+    public ConcurrentQueue<(string To, MediaFile Image, string Caption)> Images { get; } = new();
+
+    public Task<string?> SendImageAsync(string phoneNumberId, string to, MediaFile image, string caption, CancellationToken ct = default)
+    {
+        Images.Enqueue((to, image, caption));
+        return Task.FromResult<string?>("wamid.IMAGE");
+    }
 
     public Task<string?> SendTextAsync(string phoneNumberId, string to, string body, string? replyToMessageId = null, CancellationToken ct = default)
     {

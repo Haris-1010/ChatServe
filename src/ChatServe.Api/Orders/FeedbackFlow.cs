@@ -118,10 +118,10 @@ public sealed partial class FeedbackFlow(AppDbContext db, OrderService orders)
             : new List<string>();
         var reply = (stars >= 4, ru) switch
         {
-            (true, true) => $"{Stars(stars)} Bohat shukriya! 🙏 Kuch aur kehna chahein to yahin likh dein.",
-            (true, false) => $"{Stars(stars)} Thank you so much! 🙏 Anything else you'd like to tell us? Just type it here.",
-            (false, true) => $"{Stars(stars)} Afsos hai 😔 Kya cheez pasand nahi aayi? Likh kar batayein, hum zaroor behtar karein ge.",
-            _ => $"{Stars(stars)} We're sorry 😔 What didn't you like? Please tell us, we'll make it better.",
+            (true, true) => $"{stars}/5 ke liye shukriya. Kuch aur kehna chahein to yahin likh dein.",
+            (true, false) => $"Thanks for the {stars}/5 rating. Anything else you'd like to tell us?",
+            (false, true) => "Afsos hai ke aapko pasand nahi aaya. Hum kya behtar kar sakte hain?",
+            _ => "We're sorry you didn't enjoy it. What could we have done better?",
         };
         return new FeedbackOutcome(reply, null, o, true, alerts);
     }
@@ -157,12 +157,12 @@ public sealed partial class FeedbackFlow(AppDbContext db, OrderService orders)
 
     public static InteractiveMessage RatingList(int orderId, bool ru) => new(
     [
-        new($"rate:{orderId}:5", "⭐⭐⭐⭐⭐", ru ? "Zabardast" : "Excellent"),
-        new($"rate:{orderId}:4", "⭐⭐⭐⭐", ru ? "Acha tha" : "Good"),
-        new($"rate:{orderId}:3", "⭐⭐⭐", ru ? "Theek tha" : "Okay"),
-        new($"rate:{orderId}:2", "⭐⭐", ru ? "Pasand nahi aaya" : "Not good"),
-        new($"rate:{orderId}:1", "⭐", ru ? "Bohat bura" : "Very bad"),
-    ], ListButton: ru ? "⭐ Rating dein" : "⭐ Rate your order", Header: ru ? "Aap ki rating" : "Your rating");
+        new($"rate:{orderId}:1", "1/5", ru ? "Bohat bura" : "Very bad"),
+        new($"rate:{orderId}:2", "2/5", ru ? "Pasand nahi aaya" : "Not good"),
+        new($"rate:{orderId}:3", "3/5", ru ? "Theek tha" : "Okay"),
+        new($"rate:{orderId}:4", "4/5", ru ? "Acha tha" : "Good"),
+        new($"rate:{orderId}:5", "5/5", ru ? "Zabardast" : "Excellent"),
+    ], ListButton: ru ? "Rating dein" : "Rate your order", Header: ru ? "Aap ki rating" : "Your rating");
 
     /// <summary>Buttons under the "rider has left" and "delivered" messages.</summary>
     public static InteractiveMessage? DeliveryButtons(Order o, bool ru)

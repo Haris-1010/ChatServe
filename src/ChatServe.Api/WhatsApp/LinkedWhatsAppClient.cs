@@ -50,6 +50,15 @@ public sealed class LinkedWhatsAppClient(HttpClient http, IOptionsMonitor<Linked
         return result.Id;
     }
 
+    public async Task<string?> SendImageAsync(int rid, string to, MediaFile image, string caption, CancellationToken ct)
+    {
+        var result = await JsonAsync<Sent>(HttpMethod.Post, $"sessions/{rid}/images", new
+        {
+            to, caption, image.MimeType, Data = Convert.ToBase64String(image.Data),
+        }, ct);
+        return result.Id;
+    }
+
     public async Task<MediaFile> MediaAsync(int rid, string id, CancellationToken ct)
     {
         using var response = await RequestAsync(HttpMethod.Post, $"sessions/{rid}/media", new { id }, ct);
@@ -110,6 +119,11 @@ public sealed class RoutedWhatsAppClient(WhatsAppClient cloud, LinkedWhatsAppCli
         await LinkedRestaurantAsync(phoneNumberId, ct) is { } rid
             ? await linked.SendAsync(rid, to, interactive.AsPlainText(body), ct)
             : await cloud.SendInteractiveAsync(phoneNumberId, to, body, interactive, ct);
+
+    public async Task<string?> SendImageAsync(string phoneNumberId, string to, MediaFile image, string caption, CancellationToken ct = default) =>
+        await LinkedRestaurantAsync(phoneNumberId, ct) is { } rid
+            ? await linked.SendImageAsync(rid, to, image, caption, ct)
+            : await cloud.SendImageAsync(phoneNumberId, to, image, caption, ct);
 
     public async Task<MediaFile> DownloadMediaAsync(string mediaId, string? phoneNumberId = null, CancellationToken ct = default) =>
         await LinkedRestaurantAsync(phoneNumberId, ct) is { } rid

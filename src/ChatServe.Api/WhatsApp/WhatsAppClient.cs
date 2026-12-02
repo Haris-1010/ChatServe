@@ -14,6 +14,8 @@ public interface IWhatsAppClient
     Task<string?> SendTextAsync(string phoneNumberId, string to, string body,
         string? replyToMessageId = null, CancellationToken ct = default);
 
+    Task<string?> SendImageAsync(string phoneNumberId, string to, MediaFile image, string caption, CancellationToken ct = default);
+
     /// <summary>
     /// Sends text with buttons or a list under it. Implementations without buttons (test fakes) send the plain-text version.
     /// </summary>
@@ -95,7 +97,7 @@ public sealed class WhatsAppClient(
         if (body.Length > InteractiveMessage.MaxBodyLength)
         {
             await SendTextAsync(phoneNumberId, to, body, replyToMessageId: null, ct);
-            body = "👇";
+            body = "Choose an option.";
         }
 
         try
@@ -114,6 +116,34 @@ public sealed class WhatsAppClient(
             logger.LogWarning("Buttons refused by WhatsApp, sending plain text instead");
             return await SendTextAsync(phoneNumberId, to, interactive.AsPlainText(body), replyToMessageId: null, ct);
         }
+    }
+
+    public async Task<string?> SendImageAsync(string phoneNumberId, string to, MediaFile image, string caption, CancellationToken ct = default)
+    {
+        var opts = options.CurrentValue;
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("whatsapp"), "messaging_product");
+        var file = new ByteArrayContent(image.Data);
+        file.Headers.ContentType = new MediaTypeHeaderValue(image.MimeType);
+        form.Add(file, "file", image.MimeType == "image/png" ? "product.png" : "product.jpg");
+        using var upload = new HttpRequestMessage(HttpMethod.Post,
+            $"{opts.GraphApiBaseUrl.TrimEnd('/')}/{opts.GraphApiVersion}/{phoneNumberId}/media") { Content = form };
+        upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.ForPhoneNumberAsync(phoneNumberId, ct));
+        using var uploadResponse = await http.SendAsync(upload, ct);
+        if (!uploadResponse.IsSuccessStatusCode)
+            throw new WhatsAppApiException("WhatsApp could not upload the product photo.", (int)uploadResponse.StatusCode, null);
+        using var media = JsonDocument.Parse(await uploadResponse.Content.ReadAsStringAsync(ct));
+        var id = media.RootElement.GetProperty("id").GetString();
+        if (string.IsNullOrEmpty(id)) throw new IOException("WhatsApp returned no photo ID.");
+        using var response = await PostAsync(phoneNumberId, new
+        {
+            messaging_product = "whatsapp", recipient_type = "individual", to, type = "image",
+            image = new { id, caption = Cut(caption, 1024) },
+        }, ct);
+        var messageId = response.RootElement.TryGetProperty("messages", out var messages) && messages.GetArrayLength() > 0
+            ? messages[0].GetProperty("id").GetString() : null;
+        sent.Remember(messageId);
+        return messageId;
     }
 
     internal static object BuildInteractive(string to, string body, InteractiveMessage m)

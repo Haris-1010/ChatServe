@@ -117,6 +117,30 @@ public sealed class MessageProcessingService(
             await whatsApp.SendInteractiveAsync(message.PhoneNumberId, message.From, reply, buttons, ct);
         else
             await whatsApp.SendTextAsync(message.PhoneNumberId, message.From, reply, replyToMessageId: null, ct);
+
+        var photoIds = services.GetRequiredService<ReplyPhotos>().ItemIds;
+        if (photoIds.Count == 0) return;
+
+        var db = services.GetRequiredService<AppDbContext>();
+        var photos = await (from item in db.MenuItems.AsNoTracking()
+                            join restaurant in db.Restaurants.AsNoTracking() on item.RestaurantId equals restaurant.Id
+                            where restaurant.WhatsAppPhoneNumberId == message.PhoneNumberId && item.IsAvailable
+                                && photoIds.Contains(item.Id) && item.Photo != null
+                            select new { item.Id, item.Name, item.Price, restaurant.Currency, item.Photo!.MimeType, item.Photo.Data })
+            .ToDictionaryAsync(photo => photo.Id, ct);
+        foreach (var id in photoIds)
+        {
+            if (!photos.TryGetValue(id, out var photo)) continue;
+            try
+            {
+                var caption = CustomerFacingText.WithoutEmoji($"{photo.Name} — {photo.Currency} {Orders.Money.Format(photo.Price)}");
+                await whatsApp.SendImageAsync(message.PhoneNumberId, message.From, new MediaFile(photo.Data, photo.MimeType), caption, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Could not send product photo for item {ItemId}", id);
+            }
+        }
     }
 
     private bool TryMarkSeen(string messageId)

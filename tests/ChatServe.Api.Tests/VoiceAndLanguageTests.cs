@@ -103,7 +103,7 @@ public class VoiceAndLanguageTests
 
         Assert.Equal(CustomerText.CannotRead(ru: true, voice: true), noKey);
         Assert.Equal(CustomerText.CannotRead(ru: true, voice: true), broken);
-        Assert.Equal("Please text me 🙏", noKey);
+        Assert.Contains("Could you type it?", noKey);
         Assert.Empty(ai.Calls);
     }
 

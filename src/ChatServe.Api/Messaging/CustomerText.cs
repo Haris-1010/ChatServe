@@ -65,29 +65,29 @@ public static partial class CustomerText
     }
 
     public static string DraftCancelled(bool ru) => ru
-        ? "Theek hai, order cancel kar diya hai. Kuch aur chahiye ho to bata dein 🙂"
+        ? "Theek hai, order cancel kar diya hai. Kuch aur chahiye ho to bata dein."
         : OrderFormatter.DraftCancelledReply;
 
     /// <summary>The reply to a voice note that can't be turned into text (same in Roman Urdu and English).</summary>
-    public const string VoiceReply = "Please text me 🙏";
+    public const string VoiceReply = "I couldn't catch that voice note. Could you type it?";
 
     public static string CannotRead(bool ru, bool voice) => (ru, voice) switch
     {
         (true, true) => VoiceReply,
-        (true, false) => "Maaf kijiye, abhi hum sirf likhe hue messages parh sakte hain. Please apna sawal likh kar bhej dein 🙏",
+        (true, false) => "Ye message parh nahi saka. Apna sawal likh kar bhej dein?",
         (false, true) => VoiceReply,
         _ => ClaudeReplyGenerator.NonTextReply,
     };
 
     public static string Fallback(bool ru) => ru
-        ? "Maaf kijiye, abhi jawab dene mein thori mushkil aa rahi hai. Hamari team jaldi yahin aap ko jawab de gi 🙏"
+        ? "Maaf kijiye, abhi jawab dene mein mushkil aa rahi hai. Hamari team yahin aapko jawab de gi."
         : ClaudeReplyGenerator.FallbackReply;
 
     /// <summary>The line above tappable choices when the AI wrote no text of its own.</summary>
-    public static string ChooseBelow(bool ru) => ru ? "Neeche se choose karein 👇" : "Please choose below 👇";
+    public static string ChooseBelow(bool ru) => ru ? "Neeche se choose karein." : "Please choose below.";
 
     public static string Handover(bool ru) => ru
-        ? "Shukriya! Hamari team ka koi member jaldi yahin aap ko jawab de ga 🙏"
+        ? "Hamari team se koi yahin aapko jawab de ga."
         : ClaudeReplyGenerator.HandoverReply;
 
     /// <summary>The message a customer gets when staff move their order on (dashboard or WhatsApp command).</summary>

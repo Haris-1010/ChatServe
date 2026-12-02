@@ -36,7 +36,7 @@ export interface RestaurantProfile {
   businessType: BusinessType; businessDescription: string | null; takesOrders: boolean; takesBookings: boolean;
 }
 
-export interface MenuItem { id: number; category: string; name: string; description: string | null; price: number; isAvailable: boolean; sortOrder: number; }
+export interface MenuItem { id: number; category: string; name: string; description: string | null; price: number; isAvailable: boolean; sortOrder: number; hasPhoto: boolean; }
 export interface OrderAlert { id: number; customerName: string; type: OrderType; confirmedAt: string; }
 export interface Deal { id: number; name: string; details: string; price: number; isActive: boolean; }
 export interface Faq { id: number; question: string; answer: string; }
@@ -276,6 +276,11 @@ export class Api {
   create<T>(rid: number, kind: 'menu' | 'deals' | 'faqs' | 'zones', body: unknown) { return this.post<T>(`/api/restaurants/${rid}/${kind}`, body); }
   update<T>(rid: number, kind: 'menu' | 'deals' | 'faqs' | 'zones', id: number, body: unknown) { return this.put<T>(`/api/restaurants/${rid}/${kind}/${id}`, body); }
   remove(rid: number, kind: 'menu' | 'deals' | 'faqs' | 'zones', id: number) { return this.del(`/api/restaurants/${rid}/${kind}/${id}`); }
+  saveMenuPhoto(rid: number, id: number, file: File) { return this.put<void>(`/api/restaurants/${rid}/menu/${id}/photo`, file); }
+  removeMenuPhoto(rid: number, id: number) { return this.del(`/api/restaurants/${rid}/menu/${id}/photo`); }
+  menuPhoto(rid: number, id: number) {
+    return firstValueFrom(this.http.get(`${API_BASE}/api/restaurants/${rid}/menu/${id}/photo`, { responseType: 'blob' }));
+  }
 
   overview(rid: number) { return this.get<Overview>(`/api/restaurants/${rid}/overview`); }
   orderAlerts(rid: number) { return this.get<OrderAlert[]>(`/api/restaurants/${rid}/order-alerts`); }

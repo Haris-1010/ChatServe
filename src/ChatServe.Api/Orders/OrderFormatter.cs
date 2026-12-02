@@ -48,7 +48,7 @@ public static partial class OrderFormatter
                $"Our team is preparing it now. {next}";
     }
 
-    public const string DraftCancelledReply = "OK, your order has been cancelled. Let us know if you need anything else. 🙂";
+    public const string DraftCancelledReply = "Your order has been cancelled. Let us know if you need anything else.";
 
     /// <summary>The ticket sent to the staff/kitchen WhatsApp.</summary>
     public static string KitchenTicket(Order o, string currency)
