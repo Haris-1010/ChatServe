@@ -80,7 +80,7 @@ public static partial class CustomerText
     };
 
     public static string Fallback(bool ru) => ru
-        ? "Maaf kijiye, abhi jawab dene mein mushkil aa rahi hai. Hamari team yahin aapko jawab de gi."
+        ? "Maaf kijiye, abhi jawab nahi de saka. Aap apna sawal dobara bhej dein?"
         : ClaudeReplyGenerator.FallbackReply;
 
     /// <summary>The line above tappable choices when the AI wrote no text of its own.</summary>

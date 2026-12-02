@@ -32,7 +32,7 @@ public sealed class ClaudeReplyGenerator(
         "I couldn't read that message. Could you type your question?";
 
     public const string FallbackReply =
-        "Sorry, I couldn't get that. Our team can help you shortly.";
+        "Sorry, I couldn't answer that just now. Could you try again?";
 
     public async Task<string?> GenerateReplyAsync(IncomingMessage message, CancellationToken ct)
     {

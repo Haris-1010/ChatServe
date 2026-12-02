@@ -52,6 +52,10 @@ public class LinkedWhatsAppTests
         var reply = await bridge.PostAsJsonAsync($"/api/internal/linked-whatsapp/sessions/{rid}/messages",
             new { id = "photo-request", from = "923041112222", type = "text", text = "belt dikha do", timestamp = now });
         Assert.Equal(HttpStatusCode.NoContent, reply.StatusCode);
+        var photoTool = Assert.Single(Assert.Single(factory.Ai.Calls).Tools.Where(tool => tool.Name == RestaurantTools.ShowProductPhotos));
+        using var schema = JsonDocument.Parse(photoTool.JsonSchema);
+        Assert.DoesNotContain(schema.RootElement.GetProperty("properties").GetProperty("item_codes").EnumerateObject(),
+            property => property.NameEquals("maxItems"));
         Assert.Equal("Ji, ye Waxed Tan Belt hai.", Assert.Single(factory.WhatsApp.Sent).Body);
         var photo = Assert.Single(factory.WhatsApp.Images);
         Assert.Equal("Waxed Tan Belt — Rs 1,789", photo.Caption);

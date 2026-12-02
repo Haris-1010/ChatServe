@@ -152,7 +152,7 @@ public static class RestaurantTools
                 Json(new
                 {
                     type = "object", additionalProperties = false, required = new[] { "item_codes" },
-                    properties = new { item_codes = new { type = "array", minItems = 1, maxItems = 3, items = new { type = "string" } } },
+                    properties = new { item_codes = new { type = "array", description = "One to three M item codes.", minItems = 1, items = new { type = "string" } } },
                 })));
         return tools;
     }
