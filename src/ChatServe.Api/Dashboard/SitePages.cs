@@ -145,8 +145,8 @@ public static class SitePages
             <ul>
               <li><b>The restaurant you message</b>, so it can prepare your order or booking and reply to you.</li>
               <li><b>Meta (WhatsApp Business Platform)</b>, which delivers the messages.</li>
-              <li><b>Anthropic</b>, an AI provider that writes replies. It receives the restaurant's menu and the recent messages of your chat.</li>
-              <li><b>OpenAI</b>, only for voice notes: the audio is sent to turn it into text.</li>
+              <li><b>OpenAI</b> writes replies using the restaurant's menu and recent messages from your chat. It also transcribes voice notes shared with the bot.</li>
+              <li><b>Anthropic</b> reads screenshots uploaded by a business as training examples.</li>
               <li><b>Hosting and database providers</b> that store the data on our behalf.</li>
             </ul>
             <p>We may also share information if the law requires it.</p>

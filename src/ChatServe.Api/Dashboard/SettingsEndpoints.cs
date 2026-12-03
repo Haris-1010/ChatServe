@@ -3,6 +3,7 @@ using ChatServe.Api.Ai;
 using ChatServe.Api.Configuration;
 using ChatServe.Api.Data;
 using ChatServe.Api.Infrastructure;
+using ChatServe.Api.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -90,28 +91,31 @@ public static class SettingsEndpoints
             }
         });
 
-        // Send Claude a tiny question to check the API key and model.
-        api.MapPost("/settings/test/ai", async (IChatCompletionClient ai, IOptionsMonitor<AiOptions> options, CancellationToken ct) =>
+        api.MapPost("/settings/test/ai", async (IChatCompletionClient ai, IOptionsMonitor<VoiceOptions> voice,
+            IOptionsMonitor<OpenAiReplyOptions> options, CancellationToken ct) =>
         {
-            if (!AnthropicClientProvider.HasKey(options.CurrentValue))
-                return Results.Ok(new TestResult(false, "Save the Anthropic API key first."));
+            if (string.IsNullOrWhiteSpace(voice.CurrentValue.OpenAiApiKey))
+                return Results.Ok(new TestResult(false, "Save the OpenAI API key under Voice notes first."));
             try
             {
                 var result = await ai.CompleteAsync(
                     "You are a connection test. Reply with exactly: OK",
                     [new ChatTurn(true, "ping")], [], null, ct);
-                return Results.Ok(new TestResult(true,
-                    $"Claude ({options.CurrentValue.Model}) replied: \"{result.Text}\" (in {result.InputTokens} / out {result.OutputTokens} tokens)"));
+                return Results.Ok(result.Refused || string.IsNullOrWhiteSpace(result.Text)
+                    ? new TestResult(false, "OpenAI returned no reply.")
+                    : new TestResult(true,
+                        $"OpenAI ({options.CurrentValue.EffectiveModel}) replied: {result.Text}"));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return Results.Ok(new TestResult(false, "Claude error: " + ex.Message));
+                return Results.Ok(new TestResult(false, "OpenAI error: " + ex.Message));
             }
         });
 
         // Dashboard home: what is set and what is still missing.
         api.MapGet("/status", async (AppDbContext db, IConfiguration config, IHostEnvironment env,
-            IOptionsMonitor<WhatsAppOptions> wa, IOptionsMonitor<AiOptions> ai, IOptionsMonitor<BotOptions> bot,
+            IOptionsMonitor<WhatsAppOptions> wa, IOptionsMonitor<OpenAiReplyOptions> ai, IOptionsMonitor<BotOptions> bot,
+            IOptionsMonitor<VoiceOptions> voice,
             HttpRequest request, CancellationToken ct) =>
         {
             var w = wa.CurrentValue;
@@ -145,10 +149,10 @@ public static class SettingsEndpoints
                     : new("Webhook signature", "ok", "App secret set, signature check ON"));
 
             checks.Add(!bot.CurrentValue.UseAi
-                ? new("AI (Claude)", "warn", "AI is OFF: the bot only sends the welcome message")
-                : AnthropicClientProvider.HasKey(ai.CurrentValue)
-                    ? new("AI (Claude)", "ok", $"Key set, model {ai.CurrentValue.Model}")
-                    : new("AI (Claude)", "error", "No Anthropic API key. The bot will only send an \"apology\" reply"));
+                ? new("AI (OpenAI)", "warn", "AI is OFF: the bot only sends the welcome message")
+                : !string.IsNullOrWhiteSpace(voice.CurrentValue.OpenAiApiKey)
+                    ? new("AI (OpenAI)", "ok", $"Key set, model {ai.CurrentValue.EffectiveModel}")
+                    : new("AI (OpenAI)", "error", "Add the shared OpenAI API key in Settings > Voice notes"));
 
             if (DashboardSetup.UsingDefaultPassword(config, env))
                 checks.Add(new("Dashboard password", "warn", $"Using the default password \"{DashboardSetup.DevDefaultPassword}\". Change it in Settings > Dashboard"));

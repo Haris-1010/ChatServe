@@ -86,7 +86,7 @@ const statusText: Record<string, string> = {
           <div class="card-head"><h2>4. Try an order</h2><span class="pill" [class.ok]="setup.voiceConfigured">Voice notes {{ setup.voiceConfigured ? 'configured' : 'not configured' }}</span></div>
           <p class="muted linked-note">From another phone, send the restaurant a menu question, place an order and confirm it. Check the Orders page and your configured WhatsApp alert recipients.</p>
           @if (!setup.voiceConfigured) {
-            <p class="muted linked-note">Add an OpenAI API key under <b>Settings → Voice notes</b> to transcribe voice notes. Claude will answer the transcribed text.</p>
+            <p class="muted linked-note">Add an OpenAI API key under <b>Settings → Voice notes</b> to transcribe voice notes. The bot uses the same OpenAI key to answer the transcribed text.</p>
           }
           <div class="row">
             <a class="btn ghost" routerLink="/orders">Open orders</a>

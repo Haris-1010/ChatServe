@@ -9,7 +9,7 @@ public sealed class VoiceOptions
 {
     public const string SectionName = "Voice";
 
-    /// <summary>OpenAI API key for transcription. Empty = voice notes get a "please type" reply.</summary>
+    /// <summary>Shared OpenAI API key for transcription and bot replies.</summary>
     public string OpenAiApiKey { get; set; } = string.Empty;
 
     /// <summary>OpenAI speech-to-text model.</summary>

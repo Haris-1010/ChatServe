@@ -26,7 +26,8 @@ We do not sell your information or use it for advertising.
 ## Who we share it with
 - **The restaurant you message**, so it can prepare your order or booking and reply to you.
 - **Meta (WhatsApp Business Platform)**, which delivers the messages.
-- **Anthropic**, an AI provider that generates replies. It receives the restaurant's menu and the recent messages of your chat to produce a reply.
+- **OpenAI** generates replies using the restaurant's menu and recent messages from your chat. It also transcribes voice notes shared with the bot.
+- **Anthropic** reads screenshots uploaded by a business as training examples.
 - **Hosting and database providers** that store the data on our behalf.
 
 We may also share information if the law requires it.

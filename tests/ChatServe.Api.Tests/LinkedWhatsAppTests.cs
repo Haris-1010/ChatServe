@@ -15,8 +15,13 @@ public class LinkedWhatsAppTests
     [Fact]
     public async Task Saved_product_photo_is_sent_with_an_emoji_free_reply_and_price_caption()
     {
-        var (factory, dashboard) = await DashboardApiTests.LoggedInAsync();
+        using var openAi = new ScriptedOpenAi();
+        var (factory, dashboard) = await DashboardApiTests.LoggedInAsync(new DashboardApiTests.Factory { OpenAiHandler = openAi });
         await using var _ = factory;
+        (await dashboard.PutAsJsonAsync("/api/settings", new
+        {
+            values = new Dictionary<string, string> { ["Voice:OpenAiApiKey"] = "test-shared-openai-key" },
+        })).EnsureSuccessStatusCode();
         var rid = await DashboardApiTests.RestaurantIdAsync(dashboard);
         int itemId;
         var now = DateTimeOffset.UtcNow;
@@ -40,22 +45,26 @@ public class LinkedWhatsAppTests
         Assert.Equal(HttpStatusCode.NoContent, (await dashboard.PutAsync(path, file)).StatusCode);
         Assert.Equal(data, await dashboard.GetByteArrayAsync(path));
 
-        factory.Ai.ToolScript = async (_, executor) =>
-        {
-            var result = await executor.ExecuteAsync(RestaurantTools.ShowProductPhotos,
-                FakeChatCompletionClient.Input(new { item_codes = new[] { $"M{itemId}" } }), default);
-            Assert.False(result.IsError);
-            return new AiResult("Ji, ye Waxed Tan Belt hai. 😊", false, 10, 10, 0);
-        };
+        openAi.ToolCall(RestaurantTools.ShowProductPhotos, new { item_codes = new[] { $"M{itemId}" } });
+        openAi.Reply("Ji, ye Waxed Tan Belt hai. 😊");
         using var bridge = factory.CreateClient();
         bridge.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", DashboardApiTests.BridgeSecret);
         var reply = await bridge.PostAsJsonAsync($"/api/internal/linked-whatsapp/sessions/{rid}/messages",
             new { id = "photo-request", from = "923041112222", type = "text", text = "belt dikha do", timestamp = now });
         Assert.Equal(HttpStatusCode.NoContent, reply.StatusCode);
-        var photoTool = Assert.Single(Assert.Single(factory.Ai.Calls).Tools.Where(tool => tool.Name == RestaurantTools.ShowProductPhotos));
-        using var schema = JsonDocument.Parse(photoTool.JsonSchema);
-        Assert.DoesNotContain(schema.RootElement.GetProperty("properties").GetProperty("item_codes").EnumerateObject(),
+        Assert.Equal(2, openAi.Requests.Count);
+        Assert.All(openAi.Keys, key => Assert.Equal("test-shared-openai-key", key));
+        var request = openAi.Requests[0];
+        Assert.Equal("gpt-4.1-mini", request.GetProperty("model").GetString());
+        Assert.False(request.GetProperty("parallel_tool_calls").GetBoolean());
+        var photoTool = Assert.Single(request.GetProperty("tools").EnumerateArray()
+            .Select(tool => tool.GetProperty("function")).Where(tool => tool.GetProperty("name").GetString() == RestaurantTools.ShowProductPhotos));
+        Assert.True(photoTool.GetProperty("strict").GetBoolean());
+        Assert.DoesNotContain(photoTool.GetProperty("parameters").GetProperty("properties").GetProperty("item_codes").EnumerateObject(),
             property => property.NameEquals("maxItems"));
+        var toolResult = openAi.Requests[1].GetProperty("messages").EnumerateArray().Last();
+        Assert.Equal("tool", toolResult.GetProperty("role").GetString());
+        Assert.Equal("call_1", toolResult.GetProperty("tool_call_id").GetString());
         Assert.Equal("Ji, ye Waxed Tan Belt hai.", Assert.Single(factory.WhatsApp.Sent).Body);
         var photo = Assert.Single(factory.WhatsApp.Images);
         Assert.Equal("Waxed Tan Belt — Rs 1,789", photo.Caption);

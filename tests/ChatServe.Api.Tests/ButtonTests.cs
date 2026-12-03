@@ -318,8 +318,8 @@ public class ButtonTests
     [Fact]
     public void Text_written_next_to_a_tool_call_is_kept_when_the_last_round_is_empty()
     {
-        Assert.Equal("Kitne plate chahiye?", ClaudeChatCompletionClient.FinalText("", ["Kitne plate chahiye?"]));
-        Assert.Equal("Final", ClaudeChatCompletionClient.FinalText("Final", ["earlier"]));
-        Assert.Null(ClaudeChatCompletionClient.FinalText(" ", []));
+        Assert.Equal("Kitne plate chahiye?", OpenAiChatCompletionClient.FinalText("", ["Kitne plate chahiye?"]));
+        Assert.Equal("Final", OpenAiChatCompletionClient.FinalText("Final", ["earlier"]));
+        Assert.Null(OpenAiChatCompletionClient.FinalText(" ", []));
     }
 }

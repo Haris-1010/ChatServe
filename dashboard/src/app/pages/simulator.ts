@@ -19,7 +19,7 @@ function newPhone() { return '000' + Math.floor(100000000 + Math.random() * 8999
     </div>
     <p class="muted">Chat with the bot as a customer, just like on WhatsApp. No real WhatsApp needed:
       replies, orders and bookings are saved to the real database (they show with a "Test" tag on the Orders and Chats pages).
-      Messages that would go to your staff show here in a yellow card. The AI needs an Anthropic key in Settings.</p>
+      Messages that would go to your staff show here in a yellow card. The AI uses the OpenAI key saved under Settings → Voice notes.</p>
 
     <div class="sim-wrap">
       <div class="phone">

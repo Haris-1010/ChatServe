@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace ChatServe.Api.Messaging;
 
 /// <summary>
-/// Restaurant data (DB) + the customer's chat history → Claude (with tools) → reply.
+/// Restaurant data (DB) and the customer's chat history feed the AI reply and order tools.
 /// Every message (customer and bot) is saved to the DB: it is the bot's memory and the dashboard's chat log.
 /// Order "confirm"/"cancel" is handled here without AI: an order only goes to the kitchen when the customer confirms.
 /// </summary>
@@ -202,6 +202,7 @@ public sealed class ClaudeReplyGenerator(
             OutputTokens = (int?)result?.OutputTokens,
             CacheReadTokens = (int?)result?.CacheReadTokens,
             CacheWriteTokens = (int?)result?.CacheWriteTokens,
+            UsedOpenAi = result?.UsedOpenAi == true,
         };
         db.ChatMessages.Add(botMessage);
         await db.SaveChangesAsync(ct);
@@ -297,7 +298,7 @@ public sealed class ClaudeReplyGenerator(
     }
 
     /// <summary>
-    /// The last N messages in Claude's format: the first message must be from the customer,
+    /// The last N messages, starting with a message from the customer,
     /// and consecutive messages with the same role are merged into one.
     /// </summary>
     private async Task<IReadOnlyList<ChatTurn>> LoadHistoryAsync(int customerId, CancellationToken ct)

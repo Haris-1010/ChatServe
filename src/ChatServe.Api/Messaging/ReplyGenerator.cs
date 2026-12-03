@@ -5,7 +5,7 @@ namespace ChatServe.Api.Messaging;
 
 /// <summary>
 /// Builds the reply to a customer message. Phase 1 uses a simple "hello" reply;
-/// Phase 2 adds the Claude implementation of this interface (menu + chat memory + tools).
+/// The AI implementation adds the menu, chat memory and order tools.
 /// </summary>
 public interface IReplyGenerator
 {

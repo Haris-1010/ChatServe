@@ -116,6 +116,9 @@ namespace ChatServe.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("UsedOpenAi")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("WhatsAppMessageId")
                         .HasColumnType("text");
 

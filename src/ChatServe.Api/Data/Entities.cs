@@ -261,6 +261,7 @@ public sealed class ChatMessage
     public int? OutputTokens { get; set; }
     public int? CacheReadTokens { get; set; }
     public int? CacheWriteTokens { get; set; }
+    public bool UsedOpenAi { get; set; }
 }
 
 public enum OrderType { Delivery = 0, Takeaway = 1, DineIn = 2 }

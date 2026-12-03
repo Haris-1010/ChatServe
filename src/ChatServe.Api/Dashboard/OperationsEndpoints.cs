@@ -322,6 +322,7 @@ public static class OperationsEndpoints
             {
                 Phone = phone, Reply = reply, Note = note, StaffAlerts = sim.StaffAlerts, UsedAi = bot.CurrentValue.UseAi, Milliseconds = ms,
                 Buttons = reply is null ? null : buttons,
+                PhotoCount = reply is null ? 0 : scope.ServiceProvider.GetRequiredService<ReplyPhotos>().ItemIds.Count,
             });
         });
 

@@ -25,6 +25,7 @@ public class DashboardApiTests
         public FakeChatCompletionClient Ai { get; } = new();
         public FakeScreenshotReader Screenshots { get; } = new();
         public HttpMessageHandler? BridgeHandler { get; init; }
+        public HttpMessageHandler? OpenAiHandler { get; init; }
         private readonly string _dbName = Guid.NewGuid().ToString();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -42,8 +43,14 @@ public class DashboardApiTests
                     s.AddHttpClient<LinkedWhatsAppClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
                 s.RemoveAll<IWhatsAppClient>();
                 s.AddSingleton<IWhatsAppClient>(WhatsApp);
-                s.RemoveAll<IChatCompletionClient>();
-                s.AddSingleton<IChatCompletionClient>(Ai);
+                if (OpenAiHandler is { } openAiHandler)
+                    s.AddHttpClient<IChatCompletionClient, OpenAiChatCompletionClient>()
+                        .ConfigurePrimaryHttpMessageHandler(() => openAiHandler);
+                else
+                {
+                    s.RemoveAll<IChatCompletionClient>();
+                    s.AddSingleton<IChatCompletionClient>(Ai);
+                }
                 s.RemoveAll<IChatScreenshotReader>();
                 s.AddSingleton<IChatScreenshotReader>(Screenshots);
                 s.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -139,22 +146,30 @@ public class DashboardApiTests
     [Fact]
     public async Task Simulator_order_goes_to_orders_page_and_staff_alert_stays_in_simulator()
     {
-        var (factory, c) = await LoggedInAsync();
+        using var openAi = new ScriptedOpenAi();
+        var (factory, c) = await LoggedInAsync(new Factory { OpenAiHandler = openAi });
         await using var _ = factory;
+        (await c.PutAsJsonAsync("/api/settings", new
+        {
+            values = new Dictionary<string, string> { ["Voice:OpenAiApiKey"] = "test-shared-openai-key" },
+        })).EnsureSuccessStatusCode();
         var rid = await RestaurantIdAsync(c);
         var menu = await c.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/menu");
         var karahiId = menu.EnumerateArray().Single(m => m.GetProperty("name").GetString() == "Chicken Karahi (Full)").GetProperty("id").GetInt32();
 
-        factory.Ai.ToolScript = async (_, exec) =>
+        var listed = await (await c.PostAsJsonAsync($"/api/restaurants/{rid}/simulator",
+            new { phone = "000555", name = "Sara", text = "menu" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("Chicken Karahi (Full)", listed.GetProperty("reply").GetString());
+        Assert.Contains("2,600", listed.GetProperty("reply").GetString());
+        Assert.Empty(openAi.Requests);
+
+        openAi.ToolCall("place_order", new
         {
-            var outcome = await exec.ExecuteAsync("place_order", FakeChatCompletionClient.Input(new
-            {
-                items = new[] { new { code = "M" + karahiId, quantity = 1, note = "" } },
-                order_type = "takeaway", customer_name = "Sara", delivery_address = "", delivery_area = "",
-                payment_method = "Cash", notes = "",
-            }), default);
-            return new AiResult(outcome.IsError ? outcome.Content : "Theek hai:", false, 100, 10, 0, 1);
-        };
+            items = new[] { new { code = "M" + karahiId, quantity = 1, note = "" } },
+            order_type = "takeaway", customer_name = "Sara", delivery_address = "", delivery_area = "none",
+            payment_method = "Cash", notes = "", address_confirmed = false,
+        });
+        openAi.Reply("Here is your takeaway order.");
 
         var draft = await (await c.PostAsJsonAsync($"/api/restaurants/{rid}/simulator", new { phone = "000555", name = "Sara", text = "1 karahi full takeaway" }))
             .Content.ReadFromJsonAsync<JsonElement>();
@@ -165,6 +180,14 @@ public class DashboardApiTests
         Assert.Contains("is confirmed", confirmed.GetProperty("reply").GetString());
         Assert.Contains("NEW ORDER", confirmed.GetProperty("staffAlerts")[0].GetString());
         Assert.Empty(factory.WhatsApp.Sent); // the kitchen ticket stayed in the simulator
+        Assert.Equal(2, openAi.Requests.Count);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var usage = await db.ChatMessages.SingleAsync(m => m.UsedOpenAi);
+            Assert.Equal(120, usage.InputTokens);
+            Assert.Equal(80, usage.CacheReadTokens);
+        }
 
         var active = await c.GetFromJsonAsync<JsonElement>($"/api/restaurants/{rid}/orders?status=active");
         var order = active.EnumerateArray().Single();

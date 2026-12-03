@@ -2,7 +2,7 @@
 
 A WhatsApp AI auto-reply agent for restaurants.
 - **Phase 1 ✅** Meta webhook (verify + receive), Graph API reply
-- **Phase 2 ✅** Claude (Haiku 5.5) answers from the restaurant's menu/settings/FAQs, with chat memory in PostgreSQL
+- **Phase 2 ✅** OpenAI answers from the restaurant's menu/settings/FAQs, with chat memory in PostgreSQL
 - **Phase 3 ✅** Order flow: AI tools (order draft, status, table booking, human handover), customer "confirm", WhatsApp ticket to the kitchen
 - **Clients ✅** many clients (organizations), each with many restaurants; a client login sees only its own restaurants, the admin sees all of them on **All clients**
 - **Phase 5 ✅ (dashboard)** Angular dashboard: all settings, menu/deals/FAQs/delivery areas, live orders, chats (staff reply, bot pause), bookings, customers (CSV), and a **bot simulator** that works without WhatsApp
@@ -28,7 +28,7 @@ dotnet run --project src/ChatServe.Api
 ```
 
 Open **http://localhost:5040** in your browser. Password (Development): `admin`. After logging in:
-1. **Settings**: enter WhatsApp (Phone number ID, Access token, Verify token, App secret) and the Anthropic API key, click **Save**, then "Connection test" / "Claude test". No restart needed. Change the **Dashboard password** here too.
+1. **Settings**: enter WhatsApp details and save the shared OpenAI key under **Voice notes**. Use **OpenAI test** under **AI (OpenAI)** to verify the reply model. The Anthropic key under **Training screenshots** is used for screenshot import.
 2. **Menu, deals, FAQs** and **Restaurant info**: the bot answers from these.
 3. **Bot test (simulator)**: chat with the bot as a customer without WhatsApp (order, confirm, booking). Test chat numbers start with `000`; nothing is sent to real WhatsApp.
 4. **Overview** shows a setup checklist of what is still missing, and the webhook URL for Meta.
@@ -45,7 +45,7 @@ For the WhatsApp Web QR connector, voice notes and kitchen group alerts, see [Wh
 
 ```
 Customer (WhatsApp) → Meta Cloud API → POST /webhook → queue → MessageProcessingService
-   → (blue tick + typing...) → ClaudeReplyGenerator (DB: menu + last 20 messages → Claude) → Graph API → reply to the customer
+   → (blue tick + typing...) → reply generator (DB: menu + last 20 messages → OpenAI) → Graph API → reply to the customer
 ```
 
 ## Project structure
@@ -71,7 +71,7 @@ ChatServe/
 └── tests/ChatServe.Api.Tests/             50 tests (parser, signature, AI reply, order flow, dashboard API, endpoint end-to-end)
 ```
 
-Phase 2 files: `Data/` (EF Core entities, DbContext, migrations, demo seed), `Ai/` (Claude client, system prompt), `Messaging/ClaudeReplyGenerator.cs`, `Messaging/KeyedLock.cs` (one customer's messages are processed one at a time).
+Phase 2 files: `Data/` (EF Core entities, DbContext, migrations, demo seed), `Ai/` (OpenAI reply client, system prompt), `Messaging/ClaudeReplyGenerator.cs`, `Messaging/KeyedLock.cs` (one customer's messages are processed one at a time).
 
 Phase 3 files: `Orders/` (OrderService: validation + totals, RestaurantTools: AI tools + executor, OrderFormatter: summary/ticket/recognising "confirm", StaffNotifier: WhatsApp to the kitchen). The tool loop is in `Ai/ChatCompletionClient.cs`.
 
@@ -90,9 +90,10 @@ All the settings below (except the connection string) can also be set from the *
 | `WhatsApp:ValidateSignature` | `true` in production (default). `false` in Development |
 | `WhatsApp:GraphApiVersion` | Default `v23.0`. Use the version shown in the curl example on the API Setup page |
 | `ConnectionStrings:Default` | PostgreSQL. On Railway, set `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (postgres:// format works) |
-| `Anthropic:ApiKey` | console.anthropic.com > API Keys (or the `ANTHROPIC_API_KEY` env var) |
-| `Anthropic:Model` | Default `claude-haiku-5-5` |
-| `Anthropic:Effort` | Default `low` (enough for chat, cheaper and faster). Use `medium` if replies seem weak |
+| `Voice:OpenAiApiKey` | OpenAI API key shared by transcription and replies |
+| `OpenAiReplies:Model` | Default `gpt-4.1-mini` |
+| `Anthropic:ApiKey` | Screenshot import key (or the `ANTHROPIC_API_KEY` env var) |
+| `Anthropic:Model` | Screenshot import model, default `claude-haiku-5-5` |
 | `Anthropic:HistoryLimit` | How many past messages per customer the AI remembers (default 20) |
 | `Anthropic:MaxToolRounds` | How many times the AI can use tools for one message (default 5) |
 | `Orders:DraftExpiryMinutes` | How long to wait for "confirm" (default 180) |
@@ -112,7 +113,7 @@ dotnet user-secrets set "WhatsApp:VerifyToken" "chatserve-verify-your-random-str
 dotnet user-secrets set "WhatsApp:AccessToken" "EAAG...."
 dotnet user-secrets set "WhatsApp:PhoneNumberId" "1234567890"
 dotnet user-secrets set "WhatsApp:AppSecret" "abc123...."
-dotnet user-secrets set "Anthropic:ApiKey" "sk-ant-...."
+dotnet user-secrets set "Voice:OpenAiApiKey" "YOUR_OPENAI_API_KEY"
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=chatserve;Username=postgres;Password=your-password"
 ```
 
@@ -122,9 +123,9 @@ docker run -d --name chatserve-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 pos
 ```
 When the app starts, the tables are created automatically (EF migrations) and the demo restaurant is seeded. New migration: `dotnet ef migrations add <Name> -p src/ChatServe.Api -o Data/Migrations`.
 
-**Anthropic:** create an account on console.anthropic.com > add credits under Billing (international card) > API Keys > Create key. A Claude Pro plan does not include API usage; API billing is separate.
+**OpenAI:** use one API key with access to chat completions and audio transcriptions.
 
-**Server (Railway/Render env vars):** `Dashboard__AdminPassword` (required), `WhatsApp__VerifyToken`, `WhatsApp__AccessToken`, `WhatsApp__PhoneNumberId`, `WhatsApp__AppSecret`, `Anthropic__ApiKey`, `DATABASE_URL` (note the double underscore).
+**Server (Railway/Render env vars):** `Dashboard__AdminPassword` (required), `WhatsApp__VerifyToken`, `WhatsApp__AccessToken`, `WhatsApp__PhoneNumberId`, `WhatsApp__AppSecret`, `Voice__OpenAiApiKey`, `DATABASE_URL` (note the double underscore).
 
 ## Running locally
 

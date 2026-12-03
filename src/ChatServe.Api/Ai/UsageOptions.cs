@@ -12,6 +12,9 @@ public sealed class UsageOptions
     public decimal OutputUsdPerMillion { get; set; } = 0.50m;
     public decimal CacheReadUsdPerMillion { get; set; } = 0.01m;
     public decimal CacheWriteUsdPerMillion { get; set; } = 0.125m;
+    public decimal OpenAiInputUsdPerMillion { get; set; } = 0.40m;
+    public decimal OpenAiOutputUsdPerMillion { get; set; } = 1.60m;
+    public decimal OpenAiCacheReadUsdPerMillion { get; set; } = 0.10m;
     public decimal PkrPerUsd { get; set; } = 280m;
     public int WarnAtPercent { get; set; } = 80;
     public string AdminWhatsAppNumber { get; set; } = string.Empty;
@@ -21,6 +24,10 @@ public sealed class UsageOptions
 
     /// <summary>When that balance was entered: AI use after this time is subtracted from it.</summary>
     public DateTimeOffset? CreditBalanceSetAt { get; set; }
+
+    public decimal OpenAiCostUsd(long input, long output, long cacheRead) =>
+        (input * OpenAiInputUsdPerMillion + output * OpenAiOutputUsdPerMillion +
+         cacheRead * OpenAiCacheReadUsdPerMillion) / 1_000_000m;
 
     public decimal CostUsd(long input, long output, long cacheRead, long cacheWrite) =>
         (input * InputUsdPerMillion + output * OutputUsdPerMillion +

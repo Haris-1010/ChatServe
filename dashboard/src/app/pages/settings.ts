@@ -29,7 +29,7 @@ import { errorText, Toasts } from '../core/toast';
           <div class="card-head">
             <h2>{{ g }}</h2>
             @if (g === 'WhatsApp') { <button class="btn sm" (click)="test('whatsapp')" [disabled]="testing()">🔌 Connection test</button> }
-            @if (g === 'AI (Claude)') { <button class="btn sm" (click)="test('ai')" [disabled]="testing()">🔌 Claude test</button> }
+            @if (g === 'AI (OpenAI)') { <button class="btn sm" (click)="test('ai')" [disabled]="testing()">🔌 OpenAI test</button> }
           </div>
           @if (results()[g]; as r) { <div class="alert" [class.error]="!r.ok" [class.ok]="r.ok">{{ r.message }}</div> }
 
@@ -149,7 +149,7 @@ export class SettingsPage {
     this.testing.set(true);
     try {
       const r = kind === 'whatsapp' ? await this.api.testWhatsApp() : await this.api.testAi();
-      this.results.update(x => ({ ...x, [kind === 'whatsapp' ? 'WhatsApp' : 'AI (Claude)']: r }));
+      this.results.update(x => ({ ...x, [kind === 'whatsapp' ? 'WhatsApp' : 'AI (OpenAI)']: r }));
     } catch (e) {
       this.toasts.error(errorText(e));
     } finally {

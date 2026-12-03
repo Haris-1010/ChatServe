@@ -50,11 +50,11 @@ public static class UsageEndpoints
                 .Where(m => rids.Contains(m.RestaurantId) && m.Role == ChatRole.Bot && m.InputTokens != null
                             && m.CreatedAt >= from && m.CreatedAt < to)
                 .Select(m => new Row(m.RestaurantId, m.CreatedAt, 1,
-                    m.InputTokens ?? 0, m.OutputTokens ?? 0, m.CacheReadTokens ?? 0, m.CacheWriteTokens ?? 0))
+                    m.InputTokens ?? 0, m.OutputTokens ?? 0, m.CacheReadTokens ?? 0, m.CacheWriteTokens ?? 0, m.UsedOpenAi))
                 .ToListAsync(ct);
             var extraRows = await db.AiUsageLogs.AsNoTracking()
                 .Where(l => rids.Contains(l.RestaurantId) && l.CreatedAt >= from && l.CreatedAt < to)
-                .Select(l => new Row(l.RestaurantId, l.CreatedAt, 0, l.InputTokens, l.OutputTokens, l.CacheReadTokens, l.CacheWriteTokens))
+                .Select(l => new Row(l.RestaurantId, l.CreatedAt, 0, l.InputTokens, l.OutputTokens, l.CacheReadTokens, l.CacheWriteTokens, false))
                 .ToListAsync(ct);
             var rows = botRows.Concat(extraRows).ToList();
 
@@ -64,9 +64,18 @@ public static class UsageEndpoints
             {
                 long i = 0, o = 0, cr = 0, cw = 0;
                 var n = 0;
-                foreach (var r in part) { n += r.Replies; i += r.Input; o += r.Output; cr += r.CacheRead; cw += r.CacheWrite; }
+                decimal usd = 0;
+                foreach (var r in part)
+                {
+                    n += r.Replies;
+                    i += r.Input;
+                    o += r.Output;
+                    cr += r.CacheRead;
+                    cw += r.CacheWrite;
+                    if (showCost)
+                        usd += r.UsedOpenAi ? p.OpenAiCostUsd(r.Input, r.Output, r.CacheRead) : p.CostUsd(r.Input, r.Output, r.CacheRead, r.CacheWrite);
+                }
                 if (!showCost) return new UsageLine(n, 0, 0, 0, 0, 0, 0);
-                var usd = p.CostUsd(i, o, cr, cw);
                 return new UsageLine(n, i, o, cr, cw, Math.Round(usd, 4), Math.Round(usd * p.PkrPerUsd, 0));
             }
 
@@ -125,7 +134,7 @@ public static class UsageEndpoints
                 PkrPerUsd = showCost ? p.PkrPerUsd : 0,
                 p.WarnAtPercent,
                 Total = total,
-                Credit = showCost ? await CreditAsync(db, p, total, ct) : null,
+                Credit = showCost ? await CreditAsync(db, p, Line(rows.Where(r => !r.UsedOpenAi)), ct) : null,
                 Clients = clients,
             });
         });
@@ -159,7 +168,7 @@ public static class UsageEndpoints
 
     /// <summary>
     /// What's left of the Anthropic credit: the entered balance minus the cost of all AI use since it was entered
-    /// (every client). Tokens and replies left are estimates at the average cost seen since then
+    /// (every client). OpenAI usage is excluded. Tokens and replies left are estimates at the average cost seen since then
     /// (or this month's average when there's no use yet).
     /// </summary>
     private static async Task<object?> CreditAsync(AppDbContext db, UsageOptions p, UsageLine month, CancellationToken ct)
@@ -168,7 +177,7 @@ public static class UsageEndpoints
             return null;
 
         var bot = await db.ChatMessages.AsNoTracking()
-            .Where(m => m.Role == ChatRole.Bot && m.InputTokens != null && m.CreatedAt >= since)
+            .Where(m => m.Role == ChatRole.Bot && m.InputTokens != null && !m.UsedOpenAi && m.CreatedAt >= since)
             .GroupBy(m => 1)
             .Select(g => new Tokens(0, g.Count(),
                 g.Sum(m => (long?)m.InputTokens) ?? 0, g.Sum(m => (long?)m.OutputTokens) ?? 0,
@@ -209,7 +218,7 @@ public static class UsageEndpoints
 
     public sealed record CreditRequest(decimal? BalanceUsd);
 
-    private sealed record Row(int RestaurantId, DateTimeOffset At, int Replies, long Input, long Output, long CacheRead, long CacheWrite);
+    private sealed record Row(int RestaurantId, DateTimeOffset At, int Replies, long Input, long Output, long CacheRead, long CacheWrite, bool UsedOpenAi);
 
     private sealed record Tokens(int RestaurantId, int Replies, long Input, long Output, long CacheRead, long CacheWrite)
     {

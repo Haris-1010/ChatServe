@@ -49,12 +49,13 @@ var connectionString = new[] { builder.Configuration.GetConnectionString("Defaul
                        ?? throw new InvalidOperationException("Set ConnectionStrings:Default (or DATABASE_URL).");
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(DatabaseUrl.ToConnectionString(connectionString)));
 
-// ---- AI (Claude) ----
+// ---- AI ----
 builder.Services.AddOptions<AiOptions>().Bind(builder.Configuration.GetSection(AiOptions.SectionName));
 builder.Services.AddOptions<SiteOptions>().Bind(builder.Configuration.GetSection(SiteOptions.SectionName));
 builder.Services.AddOptions<UsageOptions>().Bind(builder.Configuration.GetSection(UsageOptions.SectionName));
 builder.Services.AddSingleton<AnthropicClientProvider>(); // new client when the key changes from the dashboard
-builder.Services.AddSingleton<IChatCompletionClient, ClaudeChatCompletionClient>();
+builder.Services.AddOptions<OpenAiReplyOptions>().BindConfiguration(OpenAiReplyOptions.SectionName);
+builder.Services.AddHttpClient<IChatCompletionClient, OpenAiChatCompletionClient>(c => c.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<IChatScreenshotReader, ClaudeChatScreenshotReader>();
 builder.Services.AddOptions<VoiceOptions>().Bind(builder.Configuration.GetSection(VoiceOptions.SectionName));
 builder.Services.AddHttpClient<IVoiceTranscriber, OpenAiVoiceTranscriber>(c => c.Timeout = TimeSpan.FromSeconds(60));
